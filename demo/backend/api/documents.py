@@ -18,7 +18,7 @@ from uuid import uuid4
 from functools import partial
 
 from starlette.concurrency import run_in_threadpool
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlmodel import select
 
@@ -26,10 +26,10 @@ from ..models import transactional_write, async_session_transaction, stage_file_
 from ..upload_assessment import assess_nhis_identity, assess_upload, reads_document
 from ..models import UNASSIGNED_SLOT, Application, Document, SubsidyItem, get_session, session_transaction
 from ..application_writes import guarded_write
-from .. import ocr_gate
+from .. import ocr_gate, upload_journal
 from ..models import _session_bind
 from .. import generic_programs as generic
-from ..ocr import read_document, split_pdf_pages
+from ..ocr import isolated_reader, read_document, split_pdf_pages
 from ..rules.identity import identity_of
 from ..ocr.base import OcrResult
 from engine_v2.pipeline.privacy import mask_data
@@ -226,9 +226,19 @@ async def _store_upload(file: UploadFile, path: Path) -> None:
             out.write(chunk)
 
 
+#: 저장하는 파일 이름의 최대 길이(UTF-8 바이트). 파일 시스템 한도(255)를 넘는 이름은 저장 단계에서 OS 오류가 되고,
+#: 그 오류 문장(저장 경로 전체 포함)이 서버 로그에 남는다. 넘는 이름은 확장자를 지키고 앞부분만 쓴다.
+_MAX_NAME_BYTES = 200
+
+
 def _safe_name(name: str) -> str:
-    cleaned = _UNSAFE.sub("_", Path(name).name).strip()
-    return cleaned or "upload"
+    cleaned = _UNSAFE.sub("_", Path(name).name).strip() or "upload"
+    if len(cleaned.encode("utf-8")) > _MAX_NAME_BYTES:
+        suffix = Path(cleaned).suffix[-16:]
+        stem = cleaned[:len(cleaned) - len(suffix)] if suffix else cleaned
+        room = _MAX_NAME_BYTES - len(suffix.encode("utf-8"))
+        cleaned = stem.encode("utf-8")[:room].decode("utf-8", "ignore").rstrip() + suffix
+    return cleaned
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -349,11 +359,13 @@ async def upload_document(
     file: UploadFile = File(...),
     slot_key: str = Form(""),
     declared_issue_date: str | None = Form(None),
+    request: Request = None,
 ) -> dict[str, Any]:
     """파일 1개를 받아 즉시 1단계 판정을 돌려준다 (R2.1).
 
     명시적인 업로드 슬롯이 필요하다. 검증되지 않은 병합 자동 분류는
     정식 OCR·품질 판정을 우회하므로 파일 처리 전에 거부한다.
+    ``request``: 서버가 넣는다. 요청을 보낸 쪽이 연결을 끊으면 처리를 취소하는 데만 쓴다(직접 부르는 도구는 None).
     """
     if not slot_key or slot_key == AUTO_SLOT:
         raise HTTPException(
@@ -391,18 +403,15 @@ async def upload_document(
         return await _assess_and_save(application_id, app, checklist, req, file, declared, None)
     # 11-28: 판독 자리를 먼저 잡는다. 판독 대기열이 가득하면 저장소에 쓰기 전에 503으로 거절한다.
     with ocr_gate.reserve() as reading:
-        return await _assess_and_save(application_id, app, checklist, req, file, declared, reading)
+        # 11-28: 신청자가 연결을 끊었을 때 아직 판독을 시작하지 않았으면 이 업로드를 취소한다(읽지 않고, 저장하지 않는다).
+        # 이미 시작한 판독은 끝까지 읽고 저장한다(ocr_gate.unless_disconnected).
+        return await ocr_gate.unless_disconnected(
+            request, _assess_and_save(application_id, app, checklist, req, file, declared, reading), reading)
 
 
 def _no_reader(file_path: str, expected: DocType | None = None) -> OcrResult:
     """판독 차례를 거치지 않는 업로드에 넘기는 판독기. 불리면 판독 없는 칸이라는 전제가 깨진 것이다."""
     raise RuntimeError("this upload was routed around the OCR gate and must not be read")
-
-
-def _discard_upload(path: Path, dest_dir: Path) -> None:
-    """저장하지 못한 업로드의 파일과 그 판(版) 폴더를 지운다."""
-    path.unlink(missing_ok=True)
-    dest_dir.rmdir()
 
 
 async def _assess_and_save(
@@ -419,10 +428,14 @@ async def _assess_and_save(
     ``reading``이 None이면 자동 판독이 없는 칸이다(`reads_document`): 판독 차례 없이 요청 스레드풀에서 파일 확인만 한다.
     """
     dest_dir = DOCUMENTS / app.application_no / req.slot_key / uuid4().hex
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    path = dest_dir / _safe_name(file.filename or "upload")
+    # 11-28: 저장소에 무엇이든 만들기 전에 저널 항목을 남긴다. 저장 전에 서버가 강제 종료되면 다음 기동이 이 항목을
+    # 근거로 행 없는 파일을 지운다(upload_journal). 항목은 커밋 뒤, 또는 아래의 정리 뒤에 없어진다.
+    pending = upload_journal.begin(STORAGE, application_id=application_id, application_no=app.application_no,
+                                   slot_key=req.slot_key, directory=dest_dir, name=_safe_name(file.filename or "upload"))
+    path = pending.path
     committed = False
     try:
+        dest_dir.mkdir(parents=True, exist_ok=True)
         await _store_upload(file, path)
 
         def receipt_amount_loader() -> int | None:
@@ -449,8 +462,9 @@ async def _assess_and_save(
         # 요청 스레드풀로 가므로 그 예외도 없다: 예약 연결이 다른 스레드로 넘어가면 안 된다.
         if _session_bind.get() is not None and not (reading is not None and ocr_gate.reads_inline()):
             raise RuntimeError("document reads must be dispatched outside the SQLite writer reservation")
+        # 원본을 디스크에 내리는 일(행 커밋보다 먼저)도 판독·요청 스레드에서 한다: 이벤트 루프가 파일 크기만큼 멈추지 않는다.
         assessment = partial(
-            assess_upload,
+            upload_journal.durably, path, DOCUMENTS, assess_upload,
             path, req,
             identity=identity_of(app.identity_json),
             declared=declared,
@@ -458,7 +472,8 @@ async def _assess_and_save(
             uploaded_loader=lambda: _list_documents(application_id),
             paper_admin_consent=bool(((app.doc_context_json or {}).get("paper_forms") or {}).get("서식5")),
             receipt_amount_loader=receipt_amount_loader,
-            reader=read_document if reading is not None else _no_reader,
+            # 11-28: 올린 파일을 여는 판독은 격리된 작업 프로세스에서 돈다(서버가 켰을 때). 판정·DB 조회는 이 프로세스.
+            reader=isolated_reader(read_document) if reading is not None else _no_reader,
         )
         ocr, result = await (reading.run(assessment) if reading is not None else run_in_threadpool(assessment))
 
@@ -487,15 +502,18 @@ async def _assess_and_save(
             ):
                 _refresh_nhis_identity(application_id, app, checklist)
                 row = next((d for d in _list_documents(application_id) if d.id == row.id), row)
+            # 커밋 직전의 마지막 일: 저널 항목을 없앤다. '항목이 남아 있다 = 행이 커밋된 적 없다'가 항상 참이 되게 한다
+            # (커밋 뒤에 없애면, 그 사이에 죽은 업로드가 다른 서버 프로세스에서 교체된 뒤 복구가 이전 원본을 지울 수 있다).
+            upload_journal.settle(pending)
         committed = True
         return _document_dict(row)
     finally:
         if not committed:
-            # 취소된 요청의 판독이 아직 작업 스레드에서 돌고 있으면 그 판독이 끝난 뒤에 지운다(읽는 중인 파일을 지우지 않는다).
+            # 취소된 요청의 판독이 아직 돌고 있으면 그 판독이 끝난(중단된) 뒤에 지운다(읽는 중인 파일을 지우지 않는다).
             if reading is not None:
-                reading.after_read(lambda: _discard_upload(path, dest_dir))
+                reading.after_read(lambda: upload_journal.discard(pending))
             else:
-                _discard_upload(path, dest_dir)
+                upload_journal.discard(pending)
 
 
 @guarded_write
@@ -527,11 +545,16 @@ async def _upload_bankbook(app: Application, file: UploadFile) -> dict[str, Any]
     except Exception:
         raise HTTPException(400, "통장 사본 파일을 열 수 없습니다. 다시 저장한 파일을 올려 주세요.") from None
     dest_dir = DOCUMENTS / app.application_no / "bank_account" / uuid4().hex
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    path = dest_dir / _safe_name(file.filename or f"bankbook.{actual}")
-    path.write_bytes(data)
+    # 11-28: 판독 서류와 같은 저널(강제 종료 뒤 행 없는 통장 사본 파일을 근거를 갖고 지운다).
+    pending = upload_journal.begin(STORAGE, application_id=app.id or 0, application_no=app.application_no,
+                                   slot_key="bank_account", directory=dest_dir,
+                                   name=_safe_name(file.filename or f"bankbook.{actual}"))
+    path = pending.path
     committed = False
     try:
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        await run_in_threadpool(upload_journal.durable, path, DOCUMENTS)  # 행 커밋 전에 원본을 디스크에 내린다
         async with async_session_transaction():
             with get_session() as session:
                 saved = session.get(Application, app.id)
@@ -557,12 +580,12 @@ async def _upload_bankbook(app: Application, file: UploadFile) -> dict[str, Any]
                 session.commit()
                 session.refresh(row)
                 response = _document_dict(row)
+            upload_journal.settle(pending)  # 커밋 직전의 마지막 일(위 업로드와 같은 이유)
         committed = True
         return response
     except BaseException:
         if not committed:
-            path.unlink(missing_ok=True)
-            dest_dir.rmdir()
+            upload_journal.discard(pending)
         raise
 
 
@@ -703,6 +726,7 @@ def delete_document(application_id: int, document_id: int) -> dict[str, str]:
     refresh_nhis = False
     staged = None
     target = None
+    journal = None
     try:
         with session_transaction(), get_session() as s:
             app = _require_draft(application_id)
@@ -731,17 +755,25 @@ def delete_document(application_id: int, document_id: int) -> dict[str, str]:
             # Stage the removal reversibly. A failed DB commit restores its path.
             if target.exists():
                 staged = target.with_name("." + uuid4().hex + ".pending-delete")
+                # 11-28: 이름을 바꾸기 전에 삭제 저널 항목을 남긴다(원래 경로와 임시 경로). 커밋 전후 어느 시점에 서버가
+                # 강제 종료돼도 다음 기동이 이 항목과 행의 유무로 되돌리거나(행 있음) 남은 파일을 지운다(행 없음).
+                if target.is_relative_to(DOCUMENTS):
+                    journal = upload_journal.begin_delete(STORAGE, application_id=application_id,
+                                                          application_no=app.application_no, original=target, staged=staged)
                 stage_file_deletion(target, staged)
     except BaseException:
         if staged is not None and staged.exists():
             staged.rename(target)
+        upload_journal.end_delete(journal)
         raise
     if staged is not None:
         try:
             staged.unlink()
         except OSError:
             # The committed delete remains successful; never return an error
-            # suggesting the document still exists. Operators can remove these
-            # unreferenced tombstones after checking the database.
+            # suggesting the document still exists. The journal entry stays, so
+            # the next start-up recovery removes this leftover.
             _LOG.warning("Deferred cleanup of deleted applicant document")
+            return {"deleted": str(document_id)}
+    upload_journal.end_delete(journal)
     return {"deleted": str(document_id)}

@@ -13,6 +13,7 @@ import pymupdf
 from engine_v2.pipeline.privacy import mask_data
 
 from ..models import transactional_write
+from .. import ocr_gate
 from .. import generic_programs as generic
 from ..generic_review import GenericReviewChecks, approval_blockers, checks_for, criteria_for, evidence
 from ..models import Application, Document, ProgramPosting, Review, get_session
@@ -67,6 +68,18 @@ def _original_bytes(relative: str | None) -> bytes:
     return target.read_bytes()
 
 
+#: 원본 한 쪽 미리보기(150dpi) 렌더링의 시한(초). 보통 쪽은 0.1초 안쪽이다.
+PAGE_PREVIEW_SECONDS = 20
+
+
+def render_single_page(data: bytes) -> bytes:
+    """한 쪽짜리 PDF 원본의 그 쪽을 150dpi PNG로 그린다. 암호가 있거나 한 쪽이 아니면 ValueError."""
+    with pymupdf.open(stream=data, filetype='pdf') as original:
+        if original.needs_pass or original.page_count != 1:
+            raise ValueError('single page unavailable')
+        return original[0].get_pixmap(dpi=150).tobytes('png')
+
+
 def _preview_metadata(document: dict[str, Any], relative: str | None,
                       posting_id: int, application_id: int) -> dict[str, Any]:
     if document.get('file_format') != 'pdf':
@@ -99,10 +112,10 @@ def single_original_page(posting_id: int, application_id: int, document_id: int)
             relative = row.file_path
     data = _original_bytes(relative)
     try:
-        with pymupdf.open(stream=data, filetype='pdf') as original:
-            if original.needs_pass or original.page_count != 1:
-                raise ValueError('single page unavailable')
-            png = original[0].get_pixmap(dpi=150).tobytes('png')
+        # 11-28: 신청자가 올린 원본의 쪽 렌더링은 서버 프로세스에서 하지 않는다. 복잡한 쪽 하나가 그 시간만큼 서버 전체를
+        # 멈추기 때문이다(GIL). 격리된 작업 프로세스에서 돌리고, 시한을 넘기면 그 프로세스를 종료한다 — 담당자는 원본
+        # PDF를 뷰어로 그대로 열 수 있다. 서버가 격리를 켜지 않았으면(시험·도구) 이 자리에서 렌더링한다.
+        png = ocr_gate.run_isolated_aside(render_single_page, data, seconds=PAGE_PREVIEW_SECONDS)
     except Exception:
         raise HTTPException(404, '서류 원본의 쪽을 표시할 수 없습니다.') from None
     return Response(png, media_type='image/png',
