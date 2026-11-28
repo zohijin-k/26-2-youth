@@ -62,6 +62,7 @@ def form_path(row: ProgramForm) -> Path:
 def _form_dict(row: ProgramForm) -> dict[str, Any]:
     import pymupdf
     layout = dict(row.layout_json or {})
+    layout.pop('template', None)  # 11-28: 서식 파일의 저장 위치(`postings/<id>/form-….pdf`)는 응답에 싣지 않는다(file_url로 연다)
     if not layout.get('page_sizes'):
         with pymupdf.open(form_path(row)) as pdf:
             layout['page_sizes'] = [{'width': page.rect.width, 'height': page.rect.height} for page in pdf]
