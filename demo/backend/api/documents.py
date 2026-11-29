@@ -311,6 +311,9 @@ def _save_row(
         current = s.get(Application, app.id)
         if current is None or current.status != "draft":
             raise HTTPException(409, "제출한 신청서는 수정할 수 없습니다.")
+        # 이전 행 삭제와 새 행 추가를 한 번의 flush로 보낸다. SQLAlchemy 작업 단위는 INSERT를 DELETE보다 먼저 보내므로 새 행은
+        # 이전 행의 번호(가장 큰 번호)를 다시 받지 않는다(11-29 교체 확인; test_upload_replacement_ids, CI 필수).
+        # 삭제를 먼저 flush·commit하도록 바꾸지 않는다.
         if replace_existing:
             for previous in s.exec(select(Document).where(
                     Document.application_id == app.id, Document.slot_key == slot_key)).all():
@@ -598,6 +601,9 @@ async def _upload_merged(
     공고문은 "1개의 파일로 압축하여 올려야 함"을 요구한다. 기존 방식대로 합쳐
     올린 신청자도 그대로 받되, 페이지별 판별 결과로 슬롯을 채운다. 배정되지 않은
     페이지만 신청자에게 되묻는다.
+
+    지금은 이 함수를 부르는 경로가 없다(자동·병합 업로드는 처리 전에 거절한다: test_auto_upload_policy). 다시 연결하려면
+    먼저 판독 차례·격리(ocr_gate — 이 함수는 split_pdf_pages·read_document를 직접 부른다)와 업로드 저널을 갖춘다.
     """
     app = _require_draft(app.id or 0)
     if not (file.filename or "").lower().endswith(".pdf"):
