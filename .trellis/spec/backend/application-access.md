@@ -37,3 +37,5 @@ seeds used as applicants need explicit synthetic ownership credentials in test
 setup. Keep independent no-session clients in security tests; never monkeypatch
 the production authorization guard. Retire only authorized anonymous-success
 expectations and record their exact names and before/after results.
+
+Original files (`GET /api/files/{document_id}`) are looked up twice: `GenericApplicantAccess` resolves the document to its application for the owner check, and the handler loads the same id again. `Document.id` is a plain SQLite rowid, so deleting the newest document hands its id to the next insert of any application. The middleware therefore records the application it authorised in the request state (`api.files.AUTHORIZED_APPLICATION`, applicant requests only) and the handler returns 403 when its own row belongs to another application (11-29, reproduced on a real server). Officer sessions record nothing and still open every original. Test: `test_file_owner_recheck.py`.
