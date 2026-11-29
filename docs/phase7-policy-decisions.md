@@ -1,5 +1,12 @@
 # Phase 7c — engine policy decision matrix (NOT decided)
 
+> **Status after 11-27 (read first).** This matrix describes main as of 11-23. The 11-27 common OCR sync
+> (`.trellis/spec/backend/common-ocr-parity.md`, manifest-guarded) brought the OCR-technology rows into youth with the
+> same code as officer: P7 (300 dpi re-read), P13 (resident page counting, `PAGE_IMAGE_SHARED`), P14 (address-history
+> completeness), P18 (automatic thread counts) and P19 (model preload — `demo/backend/main.py` calls `preload_own`, and
+> the isolated worker preloads too). Those columns below are therefore historical. The business-verdict rows remain
+> undecided and youth keeps its current verdicts; no officer Document AI rule is copied wholesale.
+
 One row per distinct policy change that officer (3ab9dd8) has and youth (545981c) does not.
 None of these is applied on `work/phase7-engine-neutral-sync`. "Youth tests" = youth tests that
 encode the current youth behaviour, i.e. fail when the officer change is synced (from
