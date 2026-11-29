@@ -15,6 +15,8 @@ export function mutationError(error: unknown, fallback: string): string {
   if (status === 0 || error instanceof TypeError) return '인터넷 연결을 확인해 주세요. 서버의 처리 결과를 먼저 확인한 뒤 다시 시도해 주세요.'
   return fallback
 }
+/** 응답을 놓친 업로드가 저장됐는지: 칸의 문서 번호가 바뀌었는가. 서버가 교체 때 반드시 새 번호를 준다는 계약에 기댄다
+ * (api/documents._save_row(replace_existing), 시험 test_upload_replacement_ids). */
 export function slotChange(before: number | null, after: readonly { document_id: number }[]): 'changed' | 'unchanged' {
   return after.some((doc) => doc.document_id !== before) ? 'changed' : 'unchanged'
 }
