@@ -140,7 +140,9 @@ class GenericApplicantAccess:
             await response(scope, receive, send)
             return
         if scope.get('method') in {'POST', 'PUT', 'PATCH', 'DELETE'}:
-            async with self._write_lock(application.id), async_application_write(application.id):
+            # 11-29: 신청 쓰기 잠금(여러 서버 프로세스에 걸친 도착 순서 줄)에 먼저 선다. 이 프로세스의 asyncio 잠금을 먼저
+            # 기다리면 그동안은 줄에 표시가 없어, 다른 프로세스에 나중에 도착한 요청이 먼저 저장된다.
+            async with async_application_write(application.id), self._write_lock(application.id):
                 await self.app(scope, receive, send)
             return
         await self.app(scope, receive, send)
