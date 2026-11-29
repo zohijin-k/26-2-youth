@@ -118,6 +118,8 @@ def assess_upload(
             ))
             if result.status == "PASS":
                 result.status = "NEEDS_REVIEW"
+    # PAYMENT_RECEIPT 칸은 위(is_receipt)에서 이미 수동 검토로 끝난다. 아래 '_receipt' 분기는 칸 이름만 _receipt인 다른 종류
+    # 칸에만 닿는다(test_receipt_manual_review.test_nonreceipt_with_receipt_suffix_still_uses_existing_reader).
     if req.slot_key.endswith("_receipt") and ocr.tier == "none" and not ocr.is_encrypted:
         # Recognition absence stays review; separately measured quality defects
         # and accompanying certain file findings must survive this fallback.

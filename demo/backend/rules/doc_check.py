@@ -7,6 +7,9 @@
 
 엔진 판정 로직을 복제하지 않는 것이 핵심이다. 임계값(신뢰도 0.85, 화질 0.6)이
 엔진과 어긋나면 업로드 화면과 최종 심사 결과가 달라진다.
+
+공통 OCR 블록은 CODE_PAGE_IMAGE_SHARED·RESIDENT_HISTORY_REASON_LEGEND·_repeats_from_shared_image·_check_resident_pages뿐이며
+두 저장소에서 같아야 한다(common_ocr_parity.MIXED include). 나머지 규칙은 사업별이다.
 """
 
 from dataclasses import dataclass, field
@@ -42,6 +45,8 @@ CODE_MISSING_ADDRESS_HISTORY = "MISSING_ADDRESS_HISTORY"
 CODE_PAST_ADDRESS_OMISSION_SUSPECTED = "PAST_ADDRESS_OMISSION_SUSPECTED"
 CODE_ADDRESS_HISTORY_INCOMPLETE = "ADDRESS_HISTORY_INCOMPLETE"
 #: 주소이력불확실사유 코드 설명 (ocr/localocr._from_resident, 두 사업 공통 판독 신호). 담당자 세부 사유 문구용.
+#: 사유 코드를 localocr._from_resident에 더하면 여기에도 더한다(담당자 세부 사유에 설명 없는 코드가 남지 않게).
+#: 시험: tests/test_resident_history_incomplete.py·test_p2_resident_uploads.py (CI 필수), engine_v2/tests/test_p2_resident.py.
 RESIDENT_HISTORY_REASON_LEGEND = (
     "NUMBER_GAP 번호 누락, NUMBER_UNREADABLE 번호 판독 실패, EMPTY_PAGE 표 머리글만 읽힌 쪽, "
     "NUMBER_START 순번이 1로 시작하지 않음, UNREAD_ROWS 표를 못 찾은 쪽의 이력 번호, "
