@@ -503,7 +503,7 @@ export const postConsents = (id: number, consents: ConsentPayload[]) =>
 export const fetchChecklist = (id: number) =>
   json<Checklist>(`/api/applications/${id}/required-documents`)
 
-/** 서류 한 칸(slotKey)에 파일 하나를 올린다. 서버가 판독해 그 칸의 서류 단계 판정을 돌려준다(병합·자동 배정 아님). */
+/** 서류 한 칸(slotKey)에 파일 하나를 올린다. 서버가 그 칸의 서류 단계 판정을 돌려준다(판독 대상 칸만 판독 — 영수증·담당자 정의 서류는 원본만 보관, 병합·자동 배정 아님). */
 export function uploadDocument(
   id: number,
   slotKey: string,
