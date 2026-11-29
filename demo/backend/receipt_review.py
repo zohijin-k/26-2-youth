@@ -27,6 +27,9 @@ def validate_original(path: Path) -> None:
 
     No text/OCR, document classification, image-quality or confidence evaluation.
     Invalid files are HTTP errors, never automatic document FAIL results.
+    Opens the applicant's file with PyMuPDF in the server process: a documented exception to OCR isolation (open, page count,
+    page box only; no rendering or text — 0.35 s for a 20,000-page PDF, spec ocr-execution '남은 제약'). Do not add rendering
+    or text extraction here; route such work through ocr_gate.run_isolated / run_isolated_aside.
     """
     kind = path.suffix.lstrip('.').lower()
     try:

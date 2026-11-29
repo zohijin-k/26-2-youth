@@ -523,6 +523,7 @@ export function uploadDocument(
     const abort = () => request.abort()
     const clean = () => progress.signal.removeEventListener('abort', abort)
     request.open('POST', path)
+    // 120초: 서버 판독 대기 시한(ocr_gate.MAX_QUEUE_WAIT_SECONDS=90초)보다 길어야 한다. 시한 뒤에는 서버의 처리 결과를 다시 확인한다(slotChange; 서버는 시작한 판독을 끝까지 저장한다).
     request.timeout = 120000
     request.ontimeout = () => { clean(); reject(new DOMException('Response timeout', 'TimeoutError')) }
     request.responseType = 'json'
