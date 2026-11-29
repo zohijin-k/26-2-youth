@@ -14,6 +14,7 @@ from starlette.responses import JSONResponse, Response
 from .models import Application, Document, get_session
 from .application_writes import async_application_write
 from .generic_programs import is_generic
+from .api.files import AUTHORIZED_APPLICATION
 from .officer_auth import is_officer
 
 _INTEGER = TypeAdapter(int)
@@ -139,6 +140,9 @@ class GenericApplicantAccess:
                                     headers={'Cache-Control': 'private, no-store'})
             await response(scope, receive, send)
             return
+        if parts[2] == 'files':
+            # 11-29: 처리기가 같은 문서 번호로 서류를 다시 찾을 때 이 신청의 것인지 확인하게 한다(api/files.py).
+            scope.setdefault('state', {})[AUTHORIZED_APPLICATION] = application.id
         if scope.get('method') in {'POST', 'PUT', 'PATCH', 'DELETE'}:
             # 11-29: 신청 쓰기 잠금(여러 서버 프로세스에 걸친 도착 순서 줄)에 먼저 선다. 이 프로세스의 asyncio 잠금을 먼저
             # 기다리면 그동안은 줄에 표시가 없어, 다른 프로세스에 나중에 도착한 요청이 먼저 저장된다.
