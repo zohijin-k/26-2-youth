@@ -39,7 +39,7 @@ cd ../..
 
 로컬 합성 검증은 `JBAI_API_KEY`를 비우고 `JBAI_ALLOW_REAL_DOCS=false`, `PROGRAM_LLM_ENABLED=false`, `PROGRAM_LLM_PROVIDER=none`으로 둡니다. JBAI OCR은 키와 실서류 전송 허용 플래그가 모두 켜져야 동작하며 문서 이미지가 외부 서비스로 전송될 수 있습니다. 예제 파일의 오래된 허용 문구가 기관 승인이나 이번 제출의 외부 전송 허가를 뜻하지 않습니다. `JBAI_BASE_URL`, `JBAI_TIMEOUT_SEC`, `JBAI_MAX_TOKENS`는 선택 설정입니다.
 
-현재 `.env.example`에는 `OFFICER_*` 두 키가 없으므로 `.env`에 직접 추가하세요. 선택적 공고문 텍스트 제안 `LLM_PROVIDER`는 `none`, `JBAI_TEXT_MODEL`은 비워 둡니다. `PROGRAM_LLM_PROVIDER`·`PROGRAM_LLM_ENABLED`는 별도 기존 텍스트 옵션입니다. 이 안내는 외부 서비스 사용 정책을 승인하지 않습니다.
+`.env.example`의 `OFFICER_PASSWORD`·`OFFICER_SESSION_SECRET`을 `.env`에서 채우세요(없으면 담당자 API 503). 선택적 공고문 텍스트 제안 `LLM_PROVIDER`는 `none`, `JBAI_TEXT_MODEL`은 비워 둡니다. `PROGRAM_LLM_PROVIDER`·`PROGRAM_LLM_ENABLED`는 별도 기존 텍스트 옵션입니다. 이 안내는 외부 서비스 사용 정책을 승인하지 않습니다.
 
 ```bash
 # 터미널 1: 루트, 위 venv 활성화
@@ -109,7 +109,7 @@ subprocess.run(['node', '--test', *files], check=True)
 NODE_TESTS
 ```
 
-**현재 기준(2026-11-30, 코드 main `6bfc776`):** 전체 pytest **4,326 passed / 5 skipped / 0 failed**(own 모델 설치, 합성 글꼴 없음 → 글꼴 시험 3건 skip, 저장소별 해당 없음 2건 skip). CI 필수 목록(`.github/ci/backend.py`)과 로컬 재현 명령은 [CI 안내](.github/ci/README.md), 전체 검증 절차는 [인수인계 안내](https://github.com/zohijin-k/26-2-capstone/blob/main/handoff/06-run-and-verify.md)를 봅니다. 아래 기존 수치는 11-23 기록입니다.
+**현재 기준(코드 `6bfc776` — main의 글자층 화면 일치 확인 병합 시점, 2026-11-30 측정. 그 뒤 main 변경은 문서·CI뿐):** 전체 pytest **4,326 passed / 5 skipped / 0 failed**(own 모델 설치, 합성 글꼴 없음 → 글꼴 시험 3건 skip, 저장소별 해당 없음 2건 skip). CI 필수 목록(`.github/ci/backend.py`)과 로컬 재현 명령은 [CI 안내](.github/ci/README.md), 전체 검증 절차는 [인수인계 안내](https://github.com/zohijin-k/26-2-capstone/blob/main/handoff/06-run-and-verify.md)를 봅니다. 아래 기존 수치는 11-23 기록입니다.
 
 Phase 8 [#39](https://github.com/zohijin-k/26-2-youth/pull/39)의 기존 전체 결과는 Python **3,601**, 프런트 **138**개 통과(실패·오류·skip 0)입니다. 코드 main에서 영수증·generic 접근·선택된 stale/bulk CAS 핵심 **43**개를 확인했습니다. 위 revision 파일 전체 명령의 개수와 선택된 43개를 혼동하지 않습니다. 이전 검증 HEAD와 코드 main의 실행 코드·테스트 동일성을 대조했으며 README 작업에서 전체 suite를 새로 실행했다는 뜻이 아닙니다. GitHub Actions의 event/pr-head/latest-main backend/frontend와 로컬 전체 suite의 범위는 다릅니다. 기존 bundle·deprecation 경고를 유지합니다.
 

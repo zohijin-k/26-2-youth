@@ -53,21 +53,26 @@ demo/
 
 ## 2. 준비 (최초 1회)
 
-엔진·백엔드·시나리오 기준선은 두 화면을 합치기 전 기준 커밋 `e449c55`에서
-**WSL2 Ubuntu 24.04.5 LTS · Python 3.12.3 · Node 22.23.4 · npm 10.9.9**로 측정했다. 두 화면을 합친 뒤에는
-macOS(Python 3.14.6 · Node 26.13.1 · npm 11.20.0)에서 같은 수치와 프런트엔드 lint·build·단위 시험을 확인했고,
-WSL2에서는 다시 실행하지 않았다. Python 3.12 이상, Node 22.13 이상이 필요하다. Windows 네이티브와 macOS의
-설치 절차는 이번에 검증하지 않았다.
+설치·실행 기준은 [루트 README](../README.md)의 '설치·실행·환경변수'다. 검증 환경은 **CPython 3.14.6 / macOS / arm64,
+Node 26.13.1 / npm 11.20.0**이며, 최신 코드의 Python 3.12·Linux·Windows 전체 실행은 검증하지 않았다(두 화면을 합치기 전
+기준 커밋 `e449c55`의 WSL2·Python 3.12.3 측정은 옛 기록이다). Python 의존성은 macOS/arm64·CPython 3.14.6용 hash lock
+[`demo/backend/locks/macos-arm64-py314.txt`](backend/locks/macos-arm64-py314.txt)로 설치한다.
 
 ```bash
-# 저장소 루트에서
-python3 -m venv .venv
+# 새 로컬 개발 사본의 루트; 위 macOS/arm64·CPython 3.14.6 환경
+python3.14 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r demo/backend/requirements.txt -r engine_v2/requirements.txt
-python -m engine_v2.tools.fetch_own_models
+python -m pip install --require-hashes --only-binary=:all: -r demo/backend/locks/macos-arm64-py314.txt
+python -m pip check
+cp .env.example .env
 cd demo/frontend
 npm ci
+cd ../..
 ```
+
+실행 전 `.env`에 서로 다른 `OFFICER_PASSWORD`와 긴 임의 값의 `OFFICER_SESSION_SECRET`을 채운다(없으면 담당자 API는 503).
+로컬 OCR(own) 모델은 lock에 들어 있지 않으므로, 로컬 OCR을 시험할 때만 저장소 루트에서 `python -m engine_v2.tools.fetch_own_models`로
+받는다(루트 README 'OCR·Document AI와 정책 차이').
 
 담당자 합성 목업 시연에는 별도 PDF 생성이나 DB 시드가 필요하지 않다.
 시나리오 시험용 더미 PDF는 `demo/fixtures/samples/`에 생성되며, 없으면 시나리오가 자동 생성한다.
@@ -87,32 +92,32 @@ PYTHONIOENCODING=utf-8 PYTHONUTF8=1 python -m demo.fixtures.make_samples
 `engine/` 을 import 할 수 있다.
 
 ```bash
-# 터미널 1 — 백엔드 (저장소 루트에서)
-python -m uvicorn demo.backend.main:app --env-file .env --reload --port 8000
+# 터미널 1 — 백엔드 (저장소 루트에서, 위 venv 활성화)
+python -m uvicorn demo.backend.main:app --env-file .env --reload --host 127.0.0.1 --port 8010
 ```
 
-이번 제출에서는 전북AI를 사용하지 않는다(연동 코드는 있으나 이번 제출에서는 사용하지 않음). JBAI_* 설정은 비워 둔 채 실행한다. 데모 로컬 OCR은 macOS를 포함한 모든 환경에서 own이 기본이다. own 모델은 macOS에서도 설치해야 한다. 저장소 루트에서 `python -m pip install -r engine_v2/requirements.txt`와 `python -m engine_v2.tools.fetch_own_models`를 실행한다. 모델 파일은 저장소에 포함되지 않는다.
+이번 제출에서는 전북AI를 사용하지 않는다(연동 코드는 있으나 이번 제출에서는 사용하지 않음). JBAI_* 설정은 비워 둔 채 실행한다. 데모 로컬 OCR은 macOS를 포함한 모든 환경에서 own이 기본이다. own 모델은 macOS에서도 받아야 한다: 저장소 루트에서 `python -m engine_v2.tools.fetch_own_models`를 실행한다(의존성은 위 hash lock에 들어 있다). 모델 파일은 저장소에 포함되지 않는다.
 
 ```bash
-# 터미널 2 — 프론트엔드
+# 터미널 2 — 프론트엔드 (저장소 루트에서)
 cd demo/frontend
-npm run dev
+VITE_API_TARGET=http://127.0.0.1:8010 npm run dev -- --port 5183 --strictPort
 ```
 
-개발 서버 주소는 <http://localhost:5173>이다. 주소에 따라 두 화면 중 하나만 열린다.
+개발 서버 주소는 <http://localhost:5183>이다. 주소에 따라 두 화면 중 하나만 열린다.
 
 | 주소 | 화면 |
 |---|---|
 | `/` | 신청자 화면의 사업 찾기. 게시된 사업이 카드로 나온다. |
 | `/programs/<사업 번호>` | 신청자 화면의 사업 안내. 취업지원패키지는 신청하기가 본인인증으로 이어진다. |
-| `/apply/...` | 신청자 화면의 신청 흐름. 시작 주소는 <http://localhost:5173/apply/identity>(본인인증)다. |
+| `/apply/...` | 신청자 화면의 신청 흐름. 시작 주소는 <http://localhost:5183/apply/identity>(본인인증)다. |
 | `/officer` | 담당자 화면의 사업 목록. 새 사업 올리기는 `/officer/programs/new`다. |
 | `/officer/programs/<사업 번호>` | 담당자 화면의 사업별 작업 공간. 취업지원패키지는 신청 목록과 심사 상세가 여기서 열린다. |
 | 그 밖의 주소 | `?mode=officer`가 있으면 담당자 화면(`/officer`), 없으면 신청자 화면(`/`)이다. |
 
 담당자가 올린 사업은 작성 중으로 저장된다. 입력칸 틀을 모두 확인·확정하고 게시하면 그 서식으로 온라인 신청을 받는다.
 예전 담당자 주소(`/officer/<역할>`, `/officer/<역할>/review/<번호>`)는 취업지원패키지 작업 공간의 같은 화면으로 옮겨진다.
-신청자 화면과 담당자 화면을 오가는 탭은 없으므로 주소로 이동한다. Vite의 `/api` 프록시 기본값은 8000이며 `VITE_API_TARGET`으로 다른 백엔드 주소를 선택할 수 있다.
+신청자 화면과 담당자 화면을 오가는 탭은 없으므로 주소로 이동한다. Vite의 `/api` 프록시 기본값은 8000(officer 백엔드)이므로 위 명령처럼 `VITE_API_TARGET`으로 youth 백엔드(8010)를 지정한다.
 담당자 화면의 취업지원패키지 신청 상세 URL은 직접 열거나 새로고침해도 복원된다.
 
 취업지원패키지 신청 목록은 **확인 필요 · 적합 · 처리 완료 · 반려** 네 탭으로 나뉜다. 확인 필요(기본)는 담당자
@@ -138,12 +143,12 @@ npm run dev
 시드한 신청은 2단계를 다시 저장하지 말 것.
 
 ```bash
-PYTHONPATH=. python -B -m demo.backend.tools.seed_application
-PYTHONPATH=. python -B -m demo.backend.tools.seed_application --application-id 123
-PYTHONPATH=. python -B -m demo.backend.tools.seed_application --address '전북특별자치도 익산시 가짜시험로 0 (SEED 가상주소)' --frontend-url http://localhost:5173
+PYTHONPATH=. python -B -m demo.backend.tools.seed_application --frontend-url http://localhost:5183
+PYTHONPATH=. python -B -m demo.backend.tools.seed_application --application-id 123 --frontend-url http://localhost:5183
+PYTHONPATH=. python -B -m demo.backend.tools.seed_application --address '전북특별자치도 익산시 가짜시험로 0 (SEED 가상주소)' --frontend-url http://localhost:5183
 ```
 
-실행 후 출력대로 **1단계를 한 같은 탭 주소창에** `http://localhost:5173/apply/upload`를
+실행 후 출력대로 **1단계를 한 같은 탭 주소창에** `http://localhost:5183/apply/upload`를
 입력한다. 이 화면은 같은 탭의 `sessionStorage` 신청 ID를 복원한다. 새 탭에서는 저장된 신청 ID가
 없어 새 초안의 본인인증 단계가 열리므로, 도구가 채운 신청이 열리지 않는다. 화면이 이미 열려
 있다면 주소창에서 새로 이동해야 서버에 채운 값을 다시 읽는다.
@@ -168,8 +173,8 @@ PYTHONPATH=. python -B -m demo.backend.tools.seed_application --clean --applicat
 ### 담당자 화면 목업
 
 취업지원패키지 기본 목록에 접수 건이 없으면 담당자 화면은 **목업 데이터**로 채워진다(상단에 노란
-배너가 뜬다). <http://localhost:5173/officer?mock=1>로 강제로 켜고(사업 목록에서 취업지원패키지를 고른다)
-<http://localhost:5173/officer?mock=0>으로 끈다 —
+배너가 뜬다). <http://localhost:5183/officer?mock=1>로 강제로 켜고(사업 목록에서 취업지원패키지를 고른다)
+<http://localhost:5183/officer?mock=0>으로 끈다 —
 [보관된 담당자 화면 목업 기록](../docs/archive/officer-mock-data.md).
 목업은 담당자 화면에만 있으며 `mock` 값은 `/officer` 주소에 붙인다. 루트 주소에 붙인 `/?mock=1`은 신청자 화면을 연다.
 목업은 브라우저 메모리에서 동작하며 처리 결과는 새로고침하면 초기화된다. 심사 기준 편집은 실제 백엔드 API를 사용한다.
@@ -178,10 +183,10 @@ PYTHONPATH=. python -B -m demo.backend.tools.seed_application --clean --applicat
 
 ```bash
 curl http://localhost:8010/api/health     # {"status":"ok","ocr":{"mode":"process","worker":"idle",...}} (판독 실행 상태)
-curl http://localhost:8000/api/programs   # 사업 2종 설정
+curl http://localhost:8010/api/programs   # 사업 2종 설정
 ```
 
-API 문서는 <http://localhost:8000/docs> (FastAPI 자동 생성).
+API 문서는 <http://localhost:8010/docs> (FastAPI 자동 생성).
 
 담당자 화면은 업로드 원본과 작성 서식을 브라우저 안에서 확인하며, 원본 파일 저장 기능은 제공하지 않는다.
 

@@ -1,10 +1,14 @@
 """서류 체크리스트 · 업로드 즉시 판정 (P2).
 
-두배적금은 **보완 요청이 없는 사업**이다. 제출 후에 미비를 알려주면 이미 늦다.
-그래서 업로드하는 순간 적합/부적합/확인필요를 돌려주는 것이 이 모듈의 존재 이유다.
+이 저장소(youth)의 취업지원패키지는 제출 뒤 **7일 보완 안내가 있는 사업**이다(rules/programs.py supplement_days=7,
+담당자 화면 _supplement_view). 그래도 신청자가 제출 전에 바로잡을 수 있게 업로드하는 순간 서류 단계 판정
+(적합/부적합/확인필요, stage1_status)을 돌려준다. 결제영수증·담당자 정의 서류(UNKNOWN)는 판독하지 않고 원본만 보관해
+확인필요로 둔다(receipt_review, upload_assessment.reads_document). 두배적금(보완 없음, officer 저장소)의 신청자 응답 정책과 다르다.
 
-판정 로직은 `rules/doc_check.py`(엔진 단건 검사 재사용)에, 판독은 `ocr/`의 3계층
-폴백 체인에 맡긴다. 여기서는 파일을 받아 저장하고 둘을 이어붙이는 일만 한다.
+판정 로직은 `rules/doc_check.py`(엔진 단건 검사 재사용)에, 판독은 `ocr.read_document`의 판독 계층(fixture[서버에서 꺼짐] →
+전북AI[설정 시] → LocalOcr → PdfText → 상용 스텁)에 맡긴다. 판독은 `ocr_gate`의 판독 차례·격리된 작업 프로세스
+(`isolated_reader`)에서 돌고, 저장은 업로드 저널(`upload_journal`)과 신청 쓰기 순서(`application_writes`) 안에서 한다.
+여기서는 파일을 받아 저장하고 둘을 이어붙이는 일만 한다.
 """
 
 import re
@@ -58,10 +62,11 @@ router = APIRouter(prefix="/api/applications", tags=["documents"])
 DOCUMENTS = STORAGE / "documents"
 _LOG = logging.getLogger(__name__)
 
-#: 병합 PDF 자동 분리를 요청하는 슬롯 키.
+#: 예전 병합 PDF 자동 분리 업로드의 슬롯 키. 지금은 이 값(또는 빈 값)으로 올리면 처리 전에 400으로 거절한다
+#: (upload_document; 시험 officer test_auto_upload_rejection / youth test_auto_upload_policy, CI 필수). _upload_merged는 호출 경로가 없다.
 AUTO_SLOT = "auto"
 
-#: 파일명에서 경로 구분자와 제어문자를 제거한다. fixture 매칭을 위해 원래 이름은 유지한다.
+#: 파일명에서 경로 구분자와 제어문자를 제거한다. 원래 이름은 담당자 화면 표시와 합성 시험의 fixture 키 대조를 위해 유지한다(서버에서는 fixture가 꺼져 있다).
 _UNSAFE = re.compile(r"[\\/:*?\"<>|\x00-\x1f]")
 
 
@@ -432,7 +437,8 @@ async def _assess_and_save(
     """
     dest_dir = DOCUMENTS / app.application_no / req.slot_key / uuid4().hex
     # 11-28: 저장소에 무엇이든 만들기 전에 저널 항목을 남긴다. 저장 전에 서버가 강제 종료되면 다음 기동이 이 항목을
-    # 근거로 행 없는 파일을 지운다(upload_journal). 항목은 커밋 뒤, 또는 아래의 정리 뒤에 없어진다.
+    # 근거로 행 없는 파일을 지운다(upload_journal, 초안 신청만). 항목은 행 커밋 **직전**(같은 트랜잭션의 마지막 일, 아래 settle)
+    # 또는 저장하지 못했을 때의 정리(discard) 뒤에 없어진다 — 커밋 뒤로 옮기지 않는다(upload_journal.settle 설명).
     pending = upload_journal.begin(STORAGE, application_id=application_id, application_no=app.application_no,
                                    slot_key=req.slot_key, directory=dest_dir, name=_safe_name(file.filename or "upload"))
     path = pending.path
@@ -538,6 +544,7 @@ async def _upload_bankbook(app: Application, file: UploadFile) -> dict[str, Any]
     if actual is None or (suffix if suffix != "jpeg" else "jpg") != actual:
         raise HTTPException(400, "통장 사본은 정상적인 PDF·JPG·PNG 파일만 올릴 수 있습니다.")
     try:
+        # 서버 프로세스에서 여는 형식 확인(열기·쪽 수)뿐 — 판독 격리의 알려진 예외(spec ocr-execution '남은 제약'). 렌더링을 더하지 않는다.
         with pymupdf.open(stream=data, filetype=actual) as document:
             if document.needs_pass:
                 raise HTTPException(400, "암호가 걸린 PDF입니다. 암호를 해제한 통장 사본을 올려 주세요.")

@@ -503,7 +503,7 @@ export const postConsents = (id: number, consents: ConsentPayload[]) =>
 export const fetchChecklist = (id: number) =>
   json<Checklist>(`/api/applications/${id}/required-documents`)
 
-/** 여러 서류를 한 파일로 올린 경우. 페이지별로 쪼개 슬롯에 자동 배정한다. */
+/** 서류 한 칸(slotKey)에 파일 하나를 올린다. 서버가 그 칸의 서류 단계 판정을 돌려준다(판독 대상 칸만 판독 — 영수증·담당자 정의 서류는 원본만 보관, 병합·자동 배정 아님). */
 export function uploadDocument(
   id: number,
   slotKey: string,
@@ -523,6 +523,7 @@ export function uploadDocument(
     const abort = () => request.abort()
     const clean = () => progress.signal.removeEventListener('abort', abort)
     request.open('POST', path)
+    // 120초: 서버 판독 대기 시한(ocr_gate.MAX_QUEUE_WAIT_SECONDS=90초)보다 길어야 한다. 시한 뒤에는 서버의 처리 결과를 다시 확인한다(slotChange; 서버는 시작한 판독을 끝까지 저장한다).
     request.timeout = 120000
     request.ontimeout = () => { clean(); reject(new DOMException('Response timeout', 'TimeoutError')) }
     request.responseType = 'json'
