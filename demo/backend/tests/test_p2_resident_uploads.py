@@ -13,6 +13,9 @@ from engine_v2.pipeline import ocr as coordinate_ocr
 from engine_v2.tests import p2_resident_samples as sample
 from .scan_guard import scan_guard_off  # noqa: F401 (fixture; the guard itself: test_resident_scan_guard.py)
 from engine_v2.tests.test_p2_resident import _without_row
+# 11-30: '정상 서류는 다른 사유가 붙지 않는다(PASS)'를 보는 시험은 초본 자동 PASS 보류(D10, doc_check.RESIDENT_ABSTRACT_AUTO_PASS_HOLD)를
+# 끄고 본다(resident_hold_off). 보류 자체는 test_resident_auto_pass_hold.py(CI 필수)가 본다.
+from .resident_hold import resident_hold_off  # noqa: E402,F401 (fixture)
 
 
 def image_pdf(path, pages):
@@ -43,6 +46,7 @@ def use_own_words(monkeypatch, pages):
 
 
 @pytest.mark.parametrize("boundary", [False, True])
+@pytest.mark.usefixtures("resident_hold_off")
 def test_resident_note_false_alarm_is_fixed_in_actual_upload(client, tmp_path, monkeypatch, boundary, scan_guard_off):
     pages = sample.resident(boundary=boundary)
     use_own_words(monkeypatch, pages)
@@ -120,6 +124,7 @@ def test_history_not_starting_at_one_is_never_auto_pass(client, tmp_path, monkey
     assert stored["fields"]["성명"] == sample.NAME
 
 
+@pytest.mark.usefixtures("resident_hold_off")
 def test_split_header_on_a_continuation_page_is_read(client, tmp_path, monkeypatch, scan_guard_off):
     # 11-27 공통 동기화: 후속 쪽 표 머리글이 두 줄로 읽혀도 공통 추출기(11-21 후속 표 복구)가 그 쪽 이력을 읽는다.
     # 11-26 youth 어댑터는 이 이력을 빠뜨리고 UNREAD_ROWS로 확인필요를 냈다. 이제 빠짐없이 읽고 정상과 같은 값이 된다.
@@ -151,6 +156,7 @@ def test_unconfirmed_history_end_is_never_auto_pass(client, tmp_path, monkeypatc
     assert stored["fields"]["주소이력끝근거"] == "확인되지 않음"
 
 
+@pytest.mark.usefixtures("resident_hold_off")
 def test_confirmed_history_end_is_recorded(client, tmp_path, monkeypatch, scan_guard_off):
     use_own_words(monkeypatch, sample.resident())
     path = image_pdf(tmp_path / "FAKE-resident-complete.pdf", sample.resident())
