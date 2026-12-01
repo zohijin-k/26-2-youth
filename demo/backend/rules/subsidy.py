@@ -79,6 +79,9 @@ _INTERVIEW_CONFIRMATION = ExtraDoc(
     suffix="confirmation",
     doc_type=DocType.INTERVIEW_CONFIRMATION,
     label="면접확인서",
+    # Required evidence of an interview, already checked by the reader. Absence
+    # requests original review, never an invented interview/confirmation date.
+    required_fields=("성명", "회사명", "면접일"),
     notes=("면접을 본 기업·기관에서 발급받습니다.",),
 )
 

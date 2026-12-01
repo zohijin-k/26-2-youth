@@ -58,4 +58,12 @@ Historical stored OCR findings and Review decisions are preserved without migrat
 
 O13/Y8 Python 3.12 minimum; O14 Pretendard GOV notices; Y6 OFFICER_* example environment keys; Y7 JBAI_ALLOW_REAL_DOCS wording; P8 applicant officer-list paragraph; X3 TRELLIS_SETUP clone URL; X7 easyocr fallback wording. These are not changed by P20.
 
-PRODUCTION_NOT_READY. No production DB migration or deployment.
+No production DB migration or deployment.
+
+## 2026-12-01 address-history policy audit
+
+P3 remains undecided. The existing youth `MISSING_ADDRESS_HISTORY` FAIL is preserved. Public 2026 notices do not explicitly state the five-year inclusion condition; this absence does not establish optionality. The old claim that the job package has no history requirement was corrected as unsupported certainty. Shared P14 OCR completeness does not resolve this business-policy conflict. See [final policy audit](../../../handoff/19-final-policy-audit.md) for exact predicates, official notice hashes, agency questions, and regression denominators.
+
+## 2026-12-01 reading certainty correction
+
+P3 remains an agency policy decision. A trusted explicit absence retains the existing FAIL, but missing PDF text hints are now unknown and low-trust absence readings remain review. Independent FAILs and the D10 no-auto-PASS hold remain. This corrects evidence certainty without deciding the five-year requirement. Current technical contract: [audit 20](../../../handoff/20-reading-certainty-audit.md); agency response: [request 21](../../../handoff/21-institution-decision-request.md).

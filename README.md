@@ -1,31 +1,10 @@
 # 청년 취업지원패키지·범용 사업 신청과 심사
 
-Capstone Team: **온잇(ON:IT)**.
-
-> 이 저장소는 프로젝트의 기존 분리 개발 이력 및 소스 출처를 보존하는 저장소입니다.
-> 최신 통합 개발·기술 인수인계 기준은 [26-2-capstone Monorepo](https://github.com/zohijin-k/26-2-capstone)입니다.
-> 전체 실행 소스는 Monorepo의 `apps/` 아래에 있으므로 **capstone 한 번의 clone으로 충분합니다.**
-
-이 저장소의 기존 역할은 **청년 취업지원패키지·범용 사업 백엔드 및 신청자·담당자 화면** 개발입니다. 팀원 기여·PR·설계 자료·검증 증거와 기존 소스는 보존합니다.
-Monorepo 통합 당시 이 저장소의 출처 SHA는 [`7ddf281a4f5b03443dc1f96ddf5011133a1f956c`](https://github.com/zohijin-k/26-2-youth/commit/7ddf281a4f5b03443dc1f96ddf5011133a1f956c)이며,
-이후 이 README만 바뀐 main SHA와 구분합니다.
-
-현재 설치·실행·시험은 [공식 README 빠른 시작](https://github.com/zohijin-k/26-2-capstone#2-빠른-시작-macos-arm64-cpython-314-node-26에서-검증),
-[개발자 인수인계](https://github.com/zohijin-k/26-2-capstone/blob/main/handoff/README.md),
-[실행과 검증](https://github.com/zohijin-k/26-2-capstone/blob/main/handoff/06-run-and-verify.md)을 따릅니다.
-
-공식 Monorepo는 주민등록초본 자동 PASS를 보류하고, 확정 부적합 `FAIL`과 불확실·수동 검토 `NEEDS_REVIEW`를 구분합니다.
-사업별 Document AI 정책은 분리되며 담당자의 원본 검토가 필요합니다.
-실제 행정 운영·업무 시간 절감은 미검증이고, 실서류 일반화 성능은 미입증입니다. 모델·라이선스·기관 권리 검토도 미완료입니다.
-최신 안전장치와 정책은 [공식 검토 원칙](https://github.com/zohijin-k/26-2-capstone#4-개발자-문서와-검토-원칙)을 확인하세요.
-
-## 기존 분리 개발 기록 (통합 전 기준)
-
-아래 설명·실행 명령·시험 수치·버전은 **이 저장소에서 분리 개발하던 당시의 기록**입니다.
-현재 Monorepo의 실행 안내나 최신 성능·안전성 보장으로 해석하지 않습니다.
-과거의 저장소 간 연결 실행 절차는 이력 재현용이며 최신 시스템을 위해 개별 저장소를 추가 clone할 필요가 없습니다.
-
-> **인수인계 시작점: [26-2-capstone handoff](https://github.com/zohijin-k/26-2-capstone/blob/main/handoff/README.md).** 저장소 4개의 역할, 기준 버전·모델 해시, 아키텍처, 판독 안전장치와 그 이유, 실행·검증, 진단·복구, 남은 제한을 정리했습니다. 이 저장소의 안전장치 상세 설계는 `.trellis/spec/backend/`에 있습니다.
+> **검증된 최신 코드 스냅샷 (2026-12-01).** 공식 개발·전체 설치·인수인계 기준은 [26-2-capstone/main](https://github.com/zohijin-k/26-2-capstone)입니다. 이 저장소는 `apps/youth`의 코드와 기존 분리 개발 이력을 함께 보존합니다. 출처 commit: [`3e1e5f8144bc`](https://github.com/zohijin-k/26-2-capstone/tree/3e1e5f8144bc2f8443dd57d0824a42c9e7b4b088/apps/youth).
+>
+> 동기화 전 main `b9a0b90c46347dff90e8f64121a506fccda91e36`은 [`preserve/pre-final-sync-20261201`](https://github.com/zohijin-k/26-2-youth/tree/preserve/pre-final-sync-20261201)에 보존했습니다. 기존 태그·PR·기여 이력은 유지합니다. 소스 비교·정규화 해시는 [MONOREPO_SNAPSHOT.json](MONOREPO_SNAPSHOT.json)에 있습니다.
+>
+> 아래 앱별 설치 명령은 이 저장소에서도 실행할 수 있습니다. 전체 시스템용 루트 `scripts/`·`handoff/`·공통 OCR 교차 검사는 capstone 한 번 clone으로 제공합니다. 모델은 `python -m engine_v2.tools.fetch_own_models`로 준비하고 고정 SHA를 확인합니다. R6/R9 원본을 새로 포함하지 않으며 템플릿·로고는 합성 대체본입니다. 과거 공개 이력·#44의 권리 검토와 `DELIVERY_PENDING`은 계속 유지합니다.
 
 이 프로젝트는 **전북대학교 캡스톤디자인 교과목에서 전북특별자치도청과 협력하여 수행한 학생 팀 프로젝트**입니다. 학교 수업의 일부로 실제 행정 업무의 기술적 개선을 탐구한 결과물이며, 도청 공식 운영 시스템으로 배포되었거나 운영 승인을 받은 서비스라는 뜻은 아닙니다.
 
@@ -33,9 +12,9 @@ Monorepo 통합 당시 이 저장소의 출처 SHA는 [`7ddf281a4f5b03443dc1f96d
 
 ## 저장소와 서비스 경계
 
-| 저장소 | 통합 전 역할 |
+| 저장소 | 현재 역할 |
 |---|---|
-| [capstone](https://github.com/zohijin-k/26-2-capstone) | 통합 전 전체 안내·분리 전 코드와 이력 보관 (현재는 공식 Monorepo) |
+| [capstone](https://github.com/zohijin-k/26-2-capstone/blob/3e1e5f8144bc2f8443dd57d0824a42c9e7b4b088/README.md) | 공식 최신 Monorepo·전체 실행 소스·개발 이력 보존 |
 | [officer](https://github.com/zohijin-k/26-2-savings-officer) | 두배적금 공용 백엔드 + 담당자 프런트 |
 | [applicant](https://github.com/zohijin-k/26-2-savings-applicant) | 두배적금 신청자 프런트 |
 | [youth](https://github.com/zohijin-k/26-2-youth) | 취업지원패키지·범용 청년사업의 독립 백엔드 + 신청자·담당자 프런트 |
@@ -134,20 +113,20 @@ subprocess.run(['node', '--test', *files], check=True)
 NODE_TESTS
 ```
 
-**분리 개발 당시 검증 기준(코드 `6bfc776` — main의 글자층 화면 일치 확인 병합 시점, 2026-11-30 측정. 이 수치는 초본 자동 PASS 보류 등 이후 변경의 검증 결과가 아님):** 전체 pytest **4,326 passed / 5 skipped / 0 failed**(own 모델 설치, 합성 글꼴 없음 → 글꼴 시험 3건 skip, 저장소별 해당 없음 2건 skip). CI 필수 목록(`.github/ci/backend.py`)과 로컬 재현 명령은 [CI 안내](.github/ci/README.md), 전체 검증 절차는 [인수인계 안내](https://github.com/zohijin-k/26-2-capstone/blob/main/handoff/06-run-and-verify.md)를 봅니다. 아래 기존 수치는 11-23 기록입니다.
+**현재 기준(코드 `6bfc776` — main의 글자층 화면 일치 확인 병합 시점, 2026-11-30 측정. 그 뒤 main 변경은 문서·CI뿐):** 전체 pytest **4,326 passed / 5 skipped / 0 failed**(own 모델 설치, 합성 글꼴 없음 → 글꼴 시험 3건 skip, 저장소별 해당 없음 2건 skip). CI 필수 목록(`.github/ci/backend.py`)과 로컬 재현 명령은 [CI 안내](.github/ci/README.md), 전체 검증 절차는 [인수인계 안내](https://github.com/zohijin-k/26-2-capstone/blob/main/handoff/06-run-and-verify.md)를 봅니다. 아래 기존 수치는 11-23 기록입니다.
 
 Phase 8 [#39](https://github.com/zohijin-k/26-2-youth/pull/39)의 기존 전체 결과는 Python **3,601**, 프런트 **138**개 통과(실패·오류·skip 0)입니다. 코드 main에서 영수증·generic 접근·선택된 stale/bulk CAS 핵심 **43**개를 확인했습니다. 위 revision 파일 전체 명령의 개수와 선택된 43개를 혼동하지 않습니다. 이전 검증 HEAD와 코드 main의 실행 코드·테스트 동일성을 대조했으며 README 작업에서 전체 suite를 새로 실행했다는 뜻이 아닙니다. GitHub Actions의 event/pr-head/latest-main backend/frontend와 로컬 전체 suite의 범위는 다릅니다. 기존 bundle·deprecation 경고를 유지합니다.
 
 ## 버전과 release-manifest
 
-과거 README 정리 당시 확인한 코드 main은 [`2fcfeffe9b3645e99ccb6ec4addc1c3f2e596dbf`](https://github.com/zohijin-k/26-2-youth/commit/2fcfeffe9b3645e99ccb6ec4addc1c3f2e596dbf)입니다. 문서 전용 병합 이후의 현재 main SHA는 [GitHub main 조회](https://api.github.com/repos/zohijin-k/26-2-youth/commits/main) 또는 아래 명령으로 확인합니다. 문서 커밋 SHA와 코드 검증 기준 SHA를 혼동하지 않습니다.
+README 정리 직전 확인한 최신 코드 main은 [`2fcfeffe9b3645e99ccb6ec4addc1c3f2e596dbf`](https://github.com/zohijin-k/26-2-youth/commit/2fcfeffe9b3645e99ccb6ec4addc1c3f2e596dbf)입니다. 문서 전용 병합 이후의 현재 main SHA는 [GitHub main 조회](https://api.github.com/repos/zohijin-k/26-2-youth/commits/main) 또는 아래 명령으로 확인합니다. 문서 커밋 SHA와 코드 검증 기준 SHA를 혼동하지 않습니다.
 
 ```bash
 git rev-parse HEAD
 git ls-remote origin refs/heads/main
 ```
 
-[통합 전 검증 기준과 release-manifest 기록](https://github.com/zohijin-k/26-2-capstone/blob/82c774d9d3e7678ccb5a648cc6d107bdcd3c6658/README.md#release-manifest)는 네 코드 기준 SHA와 검증 범위를 연결합니다. 전체 내부 `release-manifest.final.json`과 증거·소스 아카이브는 비공개로 보존하며 공개 링크를 만들지 않습니다.
+[전체 release-manifest](https://github.com/zohijin-k/26-2-capstone/blob/preserve/capstone-pre-monorepo-20261130/README.md#release-manifest)는 네 코드 기준 SHA와 검증 범위를 연결합니다. 전체 내부 `release-manifest.final.json`과 증거·소스 아카이브는 비공개로 보존하며 공개 링크를 만들지 않습니다.
 ## 개인정보·권리·검증 한계
 
 시험에는 합성 정보와 임시 DB·저장소만 사용합니다. 실서류·주민번호·OCR 원문·환경변수·쿠키·DB·업로드·모델·비공개 증거와 소스 스냅샷을 Git/PR에 올리지 않습니다. 마스킹이 원본 파일을 익명화한다는 뜻은 아닙니다. 실제 외부 OCR/LLM 호출과 실서류 정확도·신뢰도 보정, 최종 SHA 전체 브라우저 흐름, 다중 worker 세션·잠금은 이번 문서 검증으로 승인하지 않습니다.

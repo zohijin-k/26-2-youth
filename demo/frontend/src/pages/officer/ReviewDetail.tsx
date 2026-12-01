@@ -27,6 +27,8 @@ import DocumentViewer from './DocumentViewer.tsx'
 import { dotClass } from './format.ts'
 import { useReviewDraft } from './useReviewDraft.ts'
 import ReviewSaveStatus from './ReviewSaveStatus.tsx'
+import { ocrFieldCaution, sourceReviewStatus } from './ocr-field-caution.ts'
+import './ocr-field-caution.css'
 import { reviewSaveError } from './review-save.ts'
 import { fieldDisplay, primaryReason, reasonDisplay, stageLabel, type ReasonLike } from './reason-labels.ts'
 
@@ -131,6 +133,8 @@ function ReviewDetailContent({
     )
   }, [detail, activeDocId, initialSlotKey])
 
+  const fieldCaution = activeDoc ? ocrFieldCaution(activeDoc.ocr_fallback_reason, activeDoc.ocr_confidence) : null
+
   if (error) return <div><button type="button" className="review__back" onClick={onBack}>← 접수 목록</button><p className="officer__error" role="alert">{error} <button type="button" className="btn" onClick={() => void editor.check()}>다시 시도</button></p></div>
   if (!detail) return showSkeleton ? (
     <Skeleton className="review__skeleton">
@@ -222,7 +226,7 @@ function ReviewDetailContent({
                   setActiveDocId(d.document_id)
                 }}
               >
-                <span className={dotClass(d.status)} />
+                <span className={dotClass(sourceReviewStatus(d.status, d.ocr_fallback_reason, d.ocr_confidence))} />
                 {d.label}
               </button>
             ))}
@@ -347,8 +351,8 @@ function ReviewDetailContent({
           <Panel title="자격요건 체크리스트">
             <ul className="checks">
               {detail.eligibility.map((e) => (
-                <li key={e.key} className={e.ok ? 'checks__ok' : 'checks__no'}>
-                  <span className="checks__mark">{e.ok ? '✓' : '✕'}</span>
+                <li key={e.key} className={e.ok === null ? 'checks__pending' : e.ok ? 'checks__ok' : 'checks__no'}>
+                  <span className="checks__mark">{e.ok === null ? '?' : e.ok ? '✓' : '✕'}</span>
                   <span>
                     <strong>{e.label}</strong>
                     <em>{e.basis}</em>
@@ -421,6 +425,7 @@ function ReviewDetailContent({
               <dt>입력한 발급일</dt>
               <dd>{activeDoc.declared_issue_date ?? '-'}</dd>
             </dl>
+            {fieldCaution && <p className="ocr-field-caution" role="note" data-ocr-field-caution>{fieldCaution}</p>}
             <ul className="fields">
               {Object.entries(activeDoc.extracted).map(([key, value]) => {
                 const shown = fieldDisplay(key, value)
@@ -429,6 +434,7 @@ function ReviewDetailContent({
                   <span className="fields__key">{shown.label}</span>
                   <span className="fields__value">
                     {shown.items.length > 1 ? <ul className="fields__items">{shown.items.map((item) => <li key={item}>{item}</li>)}</ul> : shown.items[0]}
+                    {fieldCaution && <small className="ocr-field-tag">미확인 보조값</small>}
                     {shown.diagnostic && <details className="reasons__audit"><summary>감사·진단 정보</summary><p>저장값: <code>{shown.diagnostic}</code></p></details>}
                   </span>
                   {activeDoc.bboxes[key] && (

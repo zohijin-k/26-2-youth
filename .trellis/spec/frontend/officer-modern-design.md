@@ -170,3 +170,13 @@ Truncated sidebar program names use a custom fixed-position tooltip (portal to
 body). It appears on hover and keyboard focus, only when the name is actually
 clipped. Do not rely on `title`: it is delayed and is not shown in every
 environment.
+
+## PDF lifetime and initial lookup errors
+
+A rapid A → B → A document selection must never resurrect the destroyed PDF proxy for A. Document identity for viewer resources is the file URL;
+clear the loaded proxy synchronously when that URL changes, before effects can reuse it. Keep `getPage` inside an async draw boundary so even a synchronous
+PDF.js teardown error becomes a viewer error rather than unmounting the review and losing an unsaved memo. Cancel render tasks on cleanup.
+Regression: `handoff/verification/review_workflow.e2e.mjs` at the monorepo root checks a fresh original response, canvas, no viewer/JavaScript error,
+retained memo, and bounded page width at 360/768/1440 px. Use only isolated submitted synthetic actors.
+Initial GET errors use `reviewLoadError` rather than write-failure copy. Existing CAS, explicit retry and memory-only draft guards are unchanged;
+`tests/officer-review-save.test.ts` covers initial 404/network/retry.

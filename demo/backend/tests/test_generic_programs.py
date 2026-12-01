@@ -100,15 +100,15 @@ def fill(client,row,layout):
 
 
 def test_published_program_end_to_end_uses_snapshot_and_officer_pass_queue(client,monkeypatch):
-    posting=publish(client,['photo_1_photo'])
+    posting=publish(client,['certificate_1_exam'])
     assert posting['can_apply'] and posting['apply_path']==f'/apply/programs/{posting["id"]}/identity'
     row,listing,layout=start(client,posting)
     assert all(key.startswith('p') and '_f' in key for key in layout['fields'])
     assert all('confidence' not in field and 'anchor' not in field for field in layout['fields'].values())
     fill(client,row,layout)
-    monkeypatch.setattr(documents,'read_document',lambda path,expected:OcrResult(detected_doc_type=DocType.ID_PHOTO_COPY,
-        confidence=.99,image_quality=1,issue_date=TODAY, fields={'발급일': TODAY.isoformat()},tier='synthetic',engine='synthetic'))
-    upload=client.post(f'/api/applications/{row["id"]}/documents',data={'slot_key':'photo_1_photo'},
+    monkeypatch.setattr(documents,'read_document',lambda path,expected:OcrResult(detected_doc_type=DocType.EXAM_CONFIRMATION,
+        confidence=.99,image_quality=1,issue_date=TODAY, fields={'성명':'가상신청','생년월일':'2000-05-15','응시일':TODAY.isoformat(),'발급일':TODAY.isoformat()},tier='synthetic',engine='synthetic'))
+    upload=client.post(f'/api/applications/{row["id"]}/documents',data={'slot_key':'certificate_1_exam'},
         files={'file':('renamed.pdf',pdf(),'application/pdf')})
     assert upload.status_code==200,upload.text
     assert upload.json()['status']=='PASS',upload.json()

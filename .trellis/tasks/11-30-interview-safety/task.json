@@ -1,0 +1,9 @@
+{
+  "id": "interview-safety",
+  "name": "interview-safety",
+  "title": "Required interview evidence and final safety audit",
+  "status": "in_progress",
+  "branch": "fix/youth-interview-required-date",
+  "base_branch": "main",
+  "description": "User explicitly authorized correction, independent evaluation, review and merge after all checks."
+}

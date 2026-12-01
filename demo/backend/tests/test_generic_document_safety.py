@@ -14,12 +14,12 @@ from demo.backend.rules.doc_types import DocType
 from demo.backend.tests.test_generic_programs import client, fill, pdf, publish, start, TODAY
 
 
-def photo_result():
-    return OcrResult(detected_doc_type=DocType.ID_PHOTO_COPY, confidence=.99,
-                     image_quality=1, issue_date=TODAY, fields={'발급일': TODAY.isoformat()}, tier='synthetic', engine='synthetic')
+def confirmed_exam_result():
+    return OcrResult(detected_doc_type=DocType.EXAM_CONFIRMATION, confidence=.99,
+                     image_quality=1, issue_date=TODAY, fields={'성명':'가상신청','생년월일':'2000-05-15','응시일':TODAY.isoformat(),'발급일':TODAY.isoformat()}, tier='synthetic', engine='synthetic')
 
 
-def upload(client, aid, source, slot='photo_1_photo'):
+def upload(client, aid, source, slot='certificate_1_exam'):
     response = client.post(f'/api/applications/{aid}/documents', data={'slot_key': slot},
                            files={'file': ('FAKE-same.pdf', source, 'application/pdf')})
     assert response.status_code == 200, response.text
@@ -33,10 +33,10 @@ def stored(document_id):
 
 
 def test_generic_same_name_explicit_uploads_preserve_earlier_bytes(client, monkeypatch):
-    posting = publish(client, ['photo_1_photo'])
+    posting = publish(client, ['certificate_1_exam'])
     row, _form, layout = start(client, posting)
     fill(client, row, layout)
-    monkeypatch.setattr(documents, 'read_document', lambda path, expected: photo_result())
+    monkeypatch.setattr(documents, 'read_document', lambda path, expected: confirmed_exam_result())
     first_source, second_source = pdf(), pdf(True)
     first = upload(client, row['id'], first_source)
     first_path, _ = stored(first['document_id'])
@@ -50,10 +50,10 @@ def test_generic_same_name_explicit_uploads_preserve_earlier_bytes(client, monke
 
 @pytest.mark.parametrize('save_failure_at', [1, 2])
 def test_generic_auto_is_rejected_before_any_partial_save(client, monkeypatch, save_failure_at):
-    posting = publish(client, ['photo_1_photo'])
+    posting = publish(client, ['certificate_1_exam'])
     row, _form, layout = start(client, posting)
     fill(client, row, layout)
-    monkeypatch.setattr(documents, 'read_document', lambda path, expected: photo_result())
+    monkeypatch.setattr(documents, 'read_document', lambda path, expected: confirmed_exam_result())
     prior = upload(client, row['id'], pdf())
     prior_path, _ = stored(prior['document_id'])
     prior_bytes = (documents.STORAGE.parent / prior_path).read_bytes()

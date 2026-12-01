@@ -79,6 +79,12 @@ def extract(pages: list[tuple[PageImage, OcrResult]], today: date | None = None)
     exam_name = job.find(lines, EXAM_NAME_LABELS, job.parse_text, stop=STOP, below=False)
     exam_date = job.find(lines, EXAM_DATE_LABELS, job.parse_date, stop=STOP)
     issue = job.find(lines, ISSUE_LABELS, job.parse_date, stop=STOP)
+    exam_state = job.labeled_date_state(lines, EXAM_DATE_LABELS, STOP, below=True)
+    issue_state = job.labeled_date_state(lines, ISSUE_LABELS, STOP, below=True)
+    if exam_state in {"ambiguous", "invalid"}:
+        exam_date = None
+    if issue_state in {"ambiguous", "invalid"}:
+        issue = None
 
     not_future = None if exam_date is None else exam_date.value <= today
     in_order = None if exam_date is None or issue is None else exam_date.value <= issue.value
@@ -89,6 +95,9 @@ def extract(pages: list[tuple[PageImage, OcrResult]], today: date | None = None)
         common.Validation("exam_date_found", exam_date is not None),
         common.Validation("exam_name_found", exam_name is not None),
     ]
+    for key, state in (("exam_date", exam_state), ("issue_date", issue_state)):
+        if state in {"ambiguous", "invalid"}:
+            validations.append(common.Validation(key + "_" + state, False))
     if not_future is not None:
         validations.append(common.Validation("exam_date_not_future", not_future))
     if in_order is not None:

@@ -893,7 +893,7 @@ export interface ReviewDetailData {
   documents: OfficerDocument[]
   /** 신청자가 작성한 서식을 원본 서식 모양 그대로 내보낸 PDF. 없으면 빈 배열. */
   forms: FormExport[]
-  eligibility: { key: string; label: string; ok: boolean; basis: string }[]
+  eligibility: { key: string; label: string; ok: boolean | null; basis: string; unverified_ocr_source?: boolean }[]
   exclusions: { label: string; answer: string; ok: boolean; source: string }[]
   decision: {
     decision: DecisionKey | null

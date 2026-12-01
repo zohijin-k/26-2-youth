@@ -1,10 +1,10 @@
 /**
  * 원본 뷰어 — 분할 심사 뷰의 좌측 55% (R4.1/R4.2/R4.3).
  *
- * 이 컴포넌트의 금칙은 하나다: **원본을 로컬에 저장하는 경로를 만들지 않는다.**
- * pdf.js가 `/api/files/{id}`(항상 `inline`)를 그대로 읽어 캔버스에 그린다. 저장
- * 버튼도, blob 링크도 없다. 담당자가 심사 1건을 처리하는 동안 파일이 개인 PC로
- * 내려가는 일이 없어야 보관·파기 책임이 옮겨가지 않는다.
+ * 별도 파일 저장 버튼이나 blob 저장 링크를 제공하지 않는다.
+ * pdf.js가 권한 검사된 `/api/files/{id}`의 바이트를 받아 브라우저에서 그린다.
+ * 응답은 inline/no-store지만, 이것이 기기로 바이트가 전송되지 않거나 사용자가
+ * 내용을 보관할 수 없다는 보장은 아니다. 기관의 보관·접근 정책은 별도로 정한다.
  *
  * bbox 하이라이트는 판독값 좌표를 화면 좌표로 옮겨 얹는다. 좌표계는 PyMuPDF와
  * 같은 **좌상단 원점 PDF 포인트**이므로 y를 뒤집지 않는다. 회전은 오버레이에서
@@ -92,15 +92,17 @@ export default function DocumentViewer({ doc, highlight, highlightLabel }: Props
   // 이 조정을 effect가 아니라 렌더 중에 하는 이유: effect로 하면 "이전 서류의 1쪽"을
   // 한 번 그린 뒤 다시 그리게 되어 화면이 깜빡인다. 아래는 리액트가 권장하는
   // '프롭이 바뀔 때 상태 조정' 패턴으로, 커밋 없이 곧바로 다시 렌더된다.
-  const [prevDocId, setPrevDocId] = useState(doc.document_id)
+  const [prevDocUrl, setPrevDocUrl] = useState(doc.file_url)
   const [prevHighlight, setPrevHighlight] = useState<BBox | null>(highlight)
-  const docChanged = prevDocId !== doc.document_id
+  const docChanged = prevDocUrl !== doc.file_url
   if (docChanged || prevHighlight !== highlight) {
-    setPrevDocId(doc.document_id)
+    setPrevDocUrl(doc.file_url)
     setPrevHighlight(highlight)
     if (highlight) setDesiredPage(highlight.page + 1)
     else if (docChanged) setDesiredPage(1)
-    if (docChanged) setError('')
+    // A → B → A must not revive A's already-destroyed worker proxy.
+    // Regression: capstone handoff/verification/review_workflow.e2e.mjs.
+    if (docChanged) { setError(''); setLoaded(null) }
   }
 
   // --- PDF 열기. 탭이 바뀔 때마다 이전 문서를 닫아 워커 메모리를 정리한다.
@@ -129,7 +131,8 @@ export default function DocumentViewer({ doc, highlight, highlightLabel }: Props
     if (!pdf || !canvas) return
     let cancelled = false
     let task: pdfjs.RenderTask | null = null
-    void pdf.getPage(Math.min(pageNo, pdf.numPages)).then(page => {
+    const draw = async () => {
+      const page = await pdf.getPage(Math.min(pageNo, pdf.numPages))
       if (cancelled) return
       const base = page.getViewport({ scale: 1, rotation: 0 })
       setPageSize({ width: base.width, height: base.height })
@@ -137,8 +140,9 @@ export default function DocumentViewer({ doc, highlight, highlightLabel }: Props
       canvas.width = Math.floor(viewport.width)
       canvas.height = Math.floor(viewport.height)
       task = page.render({ canvas, viewport })
-      return task.promise
-    }).catch((e: unknown) => {
+      await task.promise
+    }
+    void draw().catch((e: unknown) => {
       if (!cancelled) setError(e instanceof Error ? e.message : String(e))
     })
     return () => { cancelled = true; task?.cancel() }

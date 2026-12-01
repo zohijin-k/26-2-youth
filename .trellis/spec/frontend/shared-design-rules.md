@@ -46,9 +46,9 @@ Import paths:
 
 ## Changing a shared file
 
-1. Edit it in `26-2-youth/demo/frontend`.
+1. Edit it in `apps/youth/demo/frontend`.
 2. `node scripts/check-design-rules.mjs` in both repos.
-3. `node scripts/sync-shared-styles.mjs --to ../../26-2-savings-applicant/demo/frontend` (paths relative to `26-2-youth/demo/frontend`; adjust to your checkout).
+3. `node scripts/sync-shared-styles.mjs --to ../../../savings-applicant/demo/frontend` (paths relative to `apps/youth/demo/frontend`; adjust to your checkout).
 4. `node scripts/sync-shared-styles.mjs --check <other demo/frontend>` must print that all shared files are equal.
 5. Build both apps and look at both in a browser.
 
