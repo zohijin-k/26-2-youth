@@ -18,13 +18,15 @@ export function officerLabel(value: string | null | undefined, fallback = 'í™•ì
 export interface PublishReadiness {
   busy?: boolean
   pendingCount: number
+  documentCount: number
+  criterionCount: number
   formsConfirmed: boolean
   layoutDirty?: boolean
   /** Unsaved analysis changes are saved by the publication transaction. */
   draftDirty?: boolean
 }
 export function canStartPublication(state: PublishReadiness): boolean {
-  return !state.busy && state.pendingCount === 0 && state.formsConfirmed && !state.layoutDirty
+  return !state.busy && state.pendingCount === 0 && state.documentCount > 0 && state.criterionCount > 0 && state.formsConfirmed && !state.layoutDirty
 }
 
 /** Officer-entered items have no source, so they show neither a chip nor a source toggle. */

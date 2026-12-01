@@ -21,6 +21,7 @@ export default function AccountInputs({ applicationId, identity, value, onChange
   const controller = useRef<AbortController | null>(null)
   const candidate = useRef<File | null>(null)
   const before = useRef<number | null>(null)
+  const beforeVersion = useRef<string | null>(null)
   const [uncertain, setUncertain] = useState(false)
   const [confirmRetry, setConfirmRetry] = useState(false)
   const [phase, setPhase] = useState<'saving' | 'sending' | 'reading' | null>(null)
@@ -49,7 +50,7 @@ export default function AccountInputs({ applicationId, identity, value, onChange
       setError('내용이 있는 PDF·JPG·PNG 통장 사본을 선택해 주세요.'); return
     }
     if (picked.size > 20 * 1024 * 1024) { setError('통장 사본은 20MB 이하로 올려 주세요.'); return }
-    candidate.current = picked; before.current = file?.document_id ?? null
+    candidate.current = picked; before.current = file?.document_id ?? null; beforeVersion.current = file?.document_version ?? null
     lock.current = true; setBusy(true); onBusyChange(true); setPhase('saving'); setProgress(null)
     let posted = false
     const abort = new AbortController(); controller.current = abort
@@ -77,7 +78,7 @@ export default function AccountInputs({ applicationId, identity, value, onChange
       const checklist = await fetchChecklist(applicationId)
       if (!mounted.current) return
       const documents = checklist.items.find((item) => item.slot_key === 'bank_account')?.documents ?? []
-      if (slotChange(before.current, documents) === 'changed') {
+      if (slotChange(before.current, documents, beforeVersion.current) === 'changed') {
         accept(documents[0]); setError('서버의 통장 사본이 변경되었습니다. 원본을 확인해 주세요. 파일은 다시 전송하지 않았습니다.')
       } else if (uncertain && candidate.current) setConfirmRetry(true)
       else { setFile(documents[0] ?? null); setError('') }

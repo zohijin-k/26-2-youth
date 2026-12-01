@@ -53,8 +53,9 @@ function GenericReviewContent({ postingId, applicationId, onBack, onReject }: Pr
           {data.documents.map((item) => {
             const id = item.slot_key === 'written' ? 'written' : String(item.document_id)
             const reason = item.findings[0]?.message || '제출 원본을 확인해 주세요.'
-            const caution = ocrFieldCaution(item.ocr_fallback_reason, item.ocr_confidence)
-            const status = sourceReviewStatus(item.status, item.ocr_fallback_reason, item.ocr_confidence)
+            const authoredForm = item.slot_key === 'written' && item.document_id < 0
+            const caution = authoredForm ? null : ocrFieldCaution(item.ocr_fallback_reason, item.ocr_confidence)
+            const status = authoredForm ? item.status : sourceReviewStatus(item.status, item.ocr_fallback_reason, item.ocr_confidence)
             return <section className="om-review__card" key={item.document_id}>
               <div className="om-review__card-head"><strong>{item.label}</strong><span className={`om-chip${status === 'PASS' ? ' om-chip--success' : status === 'FAIL' ? ' om-chip--danger' : ' om-chip--warning'}`}>{officerLabel(status)}</span></div>
               <p className="om-review__reason" title={reason}>{reason}</p>

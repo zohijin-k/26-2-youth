@@ -149,6 +149,10 @@ def detail(posting_id: int, application_id: int, role: str = Query(ROLE_PROVINCE
                      'label': decision_label(review.officer_role, review.officer_decision) if review else '미처리'},
         'role': officer._role_dict(role_config),
         'can_approve': not problems and app.status != 'decided', 'approval_blockers': problems})
+    # Protocol identity must not be rewritten by content privacy masking.
+    for shown, original in zip(payload['documents'], documents):
+        if 'document_version' in original:
+            shown.update(document_version=original['document_version'], file_url=original['file_url'])
     payload['checks'] = checks_for(app, review)
     return payload
 

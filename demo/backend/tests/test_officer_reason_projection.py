@@ -256,7 +256,7 @@ def test_youth_officer_api_reason_matches_document_reason(client, monkeypatch): 
     assert resident_doc["finding_views"][0]["title"] == SCAN_COMPLETENESS_TITLE
     assert resident_doc["finding_views"][0]["code"] == "ADDRESS_HISTORY_INCOMPLETE"  # 내부 코드는 보존
     # 원본 파일 연결은 그대로다.
-    assert resident_doc["file_url"] == f"/api/files/{did}"
+    assert resident_doc["file_url"] == f"/api/files/{did}?version={resident_doc['document_version']}"
 
     with models.get_session() as session:
         assert session.exec(select(models.Review).where(

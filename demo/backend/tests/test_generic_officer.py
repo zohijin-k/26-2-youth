@@ -159,10 +159,19 @@ def test_frozen_criteria_show_recorded_rule_results_and_source_documents(client,
         session.add(review)
         session.commit()
     detail = client.get(review_path(posting, application)).json()
-    assert detail['criteria'][0]['result'] == 'PASS'
+    # The recorded PASS remains frozen history; the helper's tier=none source
+    # cannot establish a current automatic PASS without verified OCR metadata.
+    assert detail['criteria'][0]['result'] == 'NEEDS_REVIEW'
+    assert detail['criteria'][0]['stored_result'] == 'PASS'
     assert detail['criteria'][0]['source_document_ids'] == [document['document_id']]
-    assert not detail['criteria'][0]['requires_check']
-    assert detail['checks']['required_checklist_ids'] == ['manual']
+    assert detail['criteria'][0]['requires_check']
+    assert detail['checks']['required_checklist_ids'] == ['age', 'manual']
+    with models.get_session() as session:
+        saved_snapshot = session.get(models.ProgramApplicationSnapshot, application['id'])
+        assert saved_snapshot.snapshot_json['criteria'][0]['type'] == 'age'
+        assert saved_snapshot.snapshot_json['criteria'][0]['values'] == {'birth_min': '1990-01-01'}
+        saved_review = session.exec(select(models.Review).where(models.Review.application_id == application['id'])).one()
+        assert saved_review.review_payload_json['criteria_results'][0]['status'] == 'PASS'
 
 
 def test_held_needs_review_cannot_bypass_bulk_approval_after_checks(client, monkeypatch):
@@ -218,7 +227,7 @@ def test_single_page_original_and_written_pdf_render_inline_png_without_changing
     officer_only.cookies.set('officer_session', client.cookies.get('officer_session'), path='/api')
     for item in detail['documents']:
         assert item['file_format'] == 'pdf' and item['page_count'] == 1
-        original_url = f'/api/files/{upload["document_id"]}' if item['document_id'] > 0 else detail_path + '/written.pdf'
+        original_url = f'/api/files/{upload["document_id"]}?version={item["document_version"]}' if item['document_id'] > 0 else detail_path + '/written.pdf'
         assert item['file_url'] == original_url
         assert stranger.get(item['page_image_url']).status_code == 401
         rendered = officer_only.get(item['page_image_url'])

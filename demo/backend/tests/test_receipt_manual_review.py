@@ -1,4 +1,5 @@
 """Synthetic receipt originals, explicit slots, submission and existing CAS audit."""
+from demo.backend.tests.security_support import document_delete_headers
 from contextlib import closing
 from copy import deepcopy
 import io
@@ -244,7 +245,7 @@ def test_required_receipt_absence_and_dangling_original_block_submission(client,
     with models.get_session() as session:
         assert session.exec(select(models.Review).where(models.Review.application_id == aid)).first() is None
     path.write_bytes(pdf())
-    assert client.delete(f"/api/applications/{aid}/documents/{row.id}").status_code == 200
+    assert client.delete(f"/api/applications/{aid}/documents/{row.id}", headers=document_delete_headers(row.id)).status_code == 200
     check = client.get(f"/api/applications/{aid}/final-check").json()
     assert any(x["target"] == row.slot_key for x in check["blockers"])
     assert client.post(f"/api/applications/{aid}/submit").status_code == 400
@@ -318,7 +319,7 @@ def test_receipt_lifecycle_preserves_auth_originals_and_existing_cas_decision_au
         assert snapshot() == after
     before = snapshot()
     assert attachment(client, aid, "suit_1_receipt").status_code == 409
-    assert client.delete(f"/api/applications/{aid}/documents/{receipt.id}").status_code == 409
+    assert client.delete(f"/api/applications/{aid}/documents/{receipt.id}", headers=document_delete_headers(receipt.id)).status_code == 409
     assert snapshot() == before and original_path.read_bytes() == original
 
 

@@ -22,6 +22,9 @@ class GenericReviewChecks(SQLModel, table=True):
 
 def criteria_for(app: Application, review: Review | None) -> list[dict[str, Any]]:
     """Read frozen criteria and recorded rule outcomes without calculating verdicts."""
+    from .api.common import document_fact
+    from .rules.ocr_trust import unverified_document
+
     frozen = generic.snapshot(app).snapshot_json
     candidates = frozen.get('criteria') or []
     if not candidates:
@@ -33,6 +36,9 @@ def criteria_for(app: Application, review: Review | None) -> list[dict[str, Any]
         results = raw_results
     else:
         results = {row.get('id'): row for row in raw_results if isinstance(row, dict)}
+    with get_session() as session:
+        documents = session.exec(select(Document).where(Document.application_id == app.id)).all()
+    unverified_ids = {doc.id for doc in documents if unverified_document(document_fact(doc))}
     rows = []
     for index, candidate in enumerate(candidates):
         if not isinstance(candidate, dict):
@@ -44,8 +50,18 @@ def criteria_for(app: Application, review: Review | None) -> list[dict[str, Any]
         status = result.get('status', result.get('result', 'NEEDS_REVIEW'))
         if status not in {'PASS', 'FAIL', 'NEEDS_REVIEW'}:
             status = 'NEEDS_REVIEW'
+        basis = result.get('basis', result.get('message', '담당자가 공고문과 원본을 확인해 주세요.'))
+        qualification = {}
+        # A recorded automatic PASS is history when its retained OCR source is
+        # unverified. Human criteria and independent FAILs keep their meaning.
+        if (kind != 'checklist' and status == 'PASS'
+                and unverified_ids.intersection(result.get('source_document_ids') or [])):
+            qualification = {'stored_result': status, 'stored_basis': basis,
+                             'unverified_ocr_source': True}
+            status = 'NEEDS_REVIEW'
+            basis = '저장된 자동 판정의 판독 근거가 미확인입니다. 원본을 재확인해 주세요.'
         rows.append({**candidate, 'id': identifier, 'type': kind, 'result': status,
-                     'basis': result.get('basis', result.get('message', '담당자가 공고문과 원본을 확인해 주세요.')),
+                     'basis': basis, **qualification,
                      'source_document_ids': result.get('source_document_ids', []),
                      'requires_check': kind == 'checklist' or status != 'PASS'})
     return rows

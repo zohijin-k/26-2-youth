@@ -1,4 +1,5 @@
 """Synthetic-only applicant evidence immutability and original-byte regression."""
+from demo.backend.tests.security_support import document_delete_headers
 from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
@@ -64,7 +65,7 @@ def test_non_draft_rejects_before_processing_and_preserves_every_table_and_file(
     if action=='upload':
         response=client.post(f'/api/applications/{aid}/documents',data={'slot_key':'resident_abstract'},
                              files={'file':('replacement.pdf',pdf(True),'application/pdf')})
-    else: response=client.delete(f'/api/applications/{aid}/documents/{did}')
+    else: response=client.delete(f'/api/applications/{aid}/documents/{did}', headers=document_delete_headers(did))
     assert response.status_code==409,response.text
     assert response.json()['detail']=='제출한 신청서는 수정할 수 없습니다.'
     assert snapshot()==before
@@ -85,7 +86,7 @@ def test_real_job_submission_rejects_mutation_and_preserves_review(client,monkey
     if action=='upload':
         response=client.post(f'/api/applications/{aid}/documents',data={'slot_key':'resident_abstract'},
                              files={'file':(filename,pdf(True),'application/pdf')})
-    else: response=client.delete(f'/api/applications/{aid}/documents/{did}')
+    else: response=client.delete(f'/api/applications/{aid}/documents/{did}', headers=document_delete_headers(did))
     assert response.status_code==409,response.text
     assert snapshot()==before
 
@@ -115,7 +116,7 @@ def test_document_id_of_another_application_remains_private(client):
     aid,_,_=seed(client,status='draft')
     other,did,_=seed(client,status='draft')
     before=snapshot()
-    assert client.delete(f'/api/applications/{aid}/documents/{did}').status_code==404
+    assert client.delete(f'/api/applications/{aid}/documents/{did}', headers=document_delete_headers(did)).status_code==404
     assert snapshot()==before
 
 
@@ -133,7 +134,7 @@ def test_draft_same_name_replacement_preserves_previous_bytes_and_delete(client)
         target=common.STORAGE.parent/rows[0].file_path
     assert target!=original and original.read_bytes()==prior
     assert target.read_bytes()==source
-    assert client.delete(f'/api/applications/{aid}/documents/{new_id}').status_code==200
+    assert client.delete(f'/api/applications/{aid}/documents/{new_id}', headers=document_delete_headers(new_id)).status_code==200
     assert not target.exists() and original.read_bytes()==prior
 
 
@@ -166,7 +167,7 @@ def test_failed_delete_transaction_keeps_original_and_document(client,monkeypatc
             raise RuntimeError('synthetic transaction failure')
     monkeypatch.setattr(documents,'session_transaction',fail_commit)
     with pytest.raises(RuntimeError,match='synthetic transaction failure'):
-        client.delete(f'/api/applications/{aid}/documents/{did}')
+        client.delete(f'/api/applications/{aid}/documents/{did}', headers=document_delete_headers(did))
     assert snapshot()==before
 
 
@@ -192,13 +193,13 @@ def test_submit_wins_race_and_late_mutation_is_rejected(client,monkeypatch,actio
         assert entered.wait(10)
         if action=='upload':
             mutation=pool.submit(client.post,f'/api/applications/{aid}/documents',data={'slot_key':'resident_abstract'},files={'file':(filename,pdf(True),'application/pdf')})
-        else: mutation=pool.submit(client.delete,f'/api/applications/{aid}/documents/{did}')
+        else: mutation=pool.submit(client.delete,f'/api/applications/{aid}/documents/{did}',headers=document_delete_headers(did))
         assert not mutation.done()
         release.set()
         assert submit.result(timeout=15).status_code==200
         assert mutation.result(timeout=15).status_code==409
     before=snapshot()
-    assert client.delete(f'/api/applications/{aid}/documents/{did}').status_code==409
+    assert client.delete(f'/api/applications/{aid}/documents/{did}', headers=document_delete_headers(did)).status_code==409
     assert snapshot()==before
 
 
@@ -230,7 +231,7 @@ def test_upload_wins_race_then_submission_uses_uploaded_original(client,monkeypa
         assert submitted.status_code==200,submitted.text
     before=snapshot()
     assert client.get(uploaded.json()['file_url']).content==source
-    assert client.delete(f'/api/applications/{aid}/documents/{uploaded.json()["document_id"]}').status_code==409
+    assert client.delete(f'/api/applications/{aid}/documents/{uploaded.json()["document_id"]}', headers=document_delete_headers(uploaded.json()['document_id'])).status_code==409
     assert snapshot()==before
 
 
@@ -285,7 +286,7 @@ def test_delete_staging_failure_rolls_back_database_and_preserves_original(clien
         return real(path,target)
     monkeypatch.setattr(Path,'rename',fail)
     with pytest.raises(OSError,match='synthetic rename failure'):
-        client.delete(f'/api/applications/{aid}/documents/{did}')
+        client.delete(f'/api/applications/{aid}/documents/{did}', headers=document_delete_headers(did))
     assert snapshot()==before
 
 
@@ -297,7 +298,7 @@ def test_postcommit_cleanup_failure_does_not_report_failed_mutation(client,monke
         if path.name.endswith('.pending-delete'): raise OSError('synthetic cleanup failure')
         return real(path,*args,**kwargs)
     monkeypatch.setattr(Path,'unlink',fail)
-    response=client.delete(f'/api/applications/{aid}/documents/{did}')
+    response=client.delete(f'/api/applications/{aid}/documents/{did}', headers=document_delete_headers(did))
     assert response.status_code==200,response.text
     with models.get_session() as session: assert session.get(models.Document,did) is None
     assert not original.exists()
@@ -361,7 +362,7 @@ def test_delete_wins_race_and_submission_rechecks_missing_evidence(client,monkey
             yield
     monkeypatch.setattr(documents,'session_transaction',paused)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        deletion=pool.submit(client.delete,f'/api/applications/{aid}/documents/{did}')
+        deletion=pool.submit(client.delete,f'/api/applications/{aid}/documents/{did}',headers=document_delete_headers(did))
         assert entered.wait(10)
         submit=pool.submit(client.post,f'/api/applications/{aid}/submit')
         assert not submit.done()

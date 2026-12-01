@@ -46,3 +46,17 @@ and the decision is reject. `officer_memo` never reaches the applicant.
 List rows also carry `decided_at` and `reject_notice` (reject only; never the
 memo). The response has `rejected`: rejected rows under the same base filters as
 `queues`; it is a subset of `queues.done`, not a fourth queue.
+
+## Historical automatic criteria with unverified sources (2026-12-01)
+
+`criteria_for` qualifies a recorded automatic PASS linked by source document ID
+to unverified OCR as a response-only NEEDS_REVIEW. Return `stored_result` and
+`stored_basis` as historical evidence, `unverified_ocr_source`, an original-review
+basis and `requires_check=true`. Use production `document_fact` trust metadata;
+missing confidence is unverified. Preserve an independent FAIL, trusted PASS,
+manual checklist semantics and persisted Review/Document/decision values. Written
+form pseudo-documents without OCR are not stored OCR sources. The changed evidence
+projection participates in the existing fingerprint, so stale confirmations do
+not authorize approval. This is no backfill or automatic decision change.
+Regression: `tests/test_service_audit_generic_history.py` exercises real isolated
+SQLite and detail HTTP for null/low/trusted confidence and independent FAIL.
