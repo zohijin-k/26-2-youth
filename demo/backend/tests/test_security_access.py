@@ -105,7 +105,17 @@ def test_owner_cookie_scopes_originals_and_patch_has_no_private_columns(security
     '/forms/files/job_application/blank.pdf', '/forms/files/job_application/source.hwp',
     '/forms/files/original-hwp/options', '/forms/files/original-hwp',
 ])
-def test_builtin_public_assets_do_not_require_owner(security, tail):
+def test_builtin_public_assets_do_not_require_owner(security, tail, tmp_path, monkeypatch):
+    # 2026-11-30 통합 저장소: 원본 HWP(R6, 권리 미확정)는 저장소에 없다. 이 시험은 접근 통제만 보므로 manifest 이름의 합성 HWP를 둔다.
+    import json as _json
+    synthetic_hwp = tmp_path / 'hwp'
+    synthetic_hwp.mkdir()
+    manifest = (forms.HWP_DIR / 'manifest.json').read_text(encoding='utf-8')
+    (synthetic_hwp / 'manifest.json').write_text(manifest, encoding='utf-8')
+    for program in _json.loads(manifest).values():
+        for entry in program.get('files', {}).values():
+            (synthetic_hwp / entry['filename']).write_bytes(b'SYNTHETIC HWP PLACEHOLDER')
+    monkeypatch.setattr(forms, 'HWP_DIR', synthetic_hwp)
     created = new_application(security).json()
     outsider = TestClient(app)
     result = outsider.get(f'/api/applications/{created["id"]}{tail}')

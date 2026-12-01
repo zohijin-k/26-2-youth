@@ -9,15 +9,15 @@ from demo.backend.tests.test_generic_programs import client, fill, pdf, publish,
 
 
 def test_owner_cannot_remove_or_replace_submitted_passing_evidence(client, monkeypatch):
-    posting = publish(client, ['photo_1_photo'])
+    posting = publish(client, ['certificate_1_exam'])
     row, _form, layout = start(client, posting)
     fill(client, row, layout)
     monkeypatch.setattr(documents, 'read_document', lambda path, expected: OcrResult(
-        detected_doc_type=DocType.ID_PHOTO_COPY, confidence=.99, image_quality=1,
-        issue_date=TODAY, fields={'발급일': TODAY.isoformat()}, tier='synthetic', engine='synthetic'))
+        detected_doc_type=DocType.EXAM_CONFIRMATION, confidence=.99, image_quality=1,
+        issue_date=TODAY, fields={'성명':'가상신청','생년월일':'2000-05-15','응시일':TODAY.isoformat(),'발급일':TODAY.isoformat()}, tier='synthetic', engine='synthetic'))
     base = f'/api/applications/{row["id"]}'
     source = pdf()
-    response = client.post(base + '/documents', data={'slot_key': 'photo_1_photo'},
+    response = client.post(base + '/documents', data={'slot_key': 'certificate_1_exam'},
                            files={'file': ('FAKE-photo.pdf', source, 'application/pdf')})
     assert response.status_code == 200, response.text
     uploaded = response.json()
@@ -27,7 +27,7 @@ def test_owner_cannot_remove_or_replace_submitted_passing_evidence(client, monke
         review = session.exec(select(models.Review).where(models.Review.application_id == row['id'])).one()
         assert review.final_status == 'PASS'
     assert client.delete(base + f'/documents/{uploaded["document_id"]}').status_code == 409
-    assert client.post(base + '/documents', data={'slot_key': 'photo_1_photo'},
+    assert client.post(base + '/documents', data={'slot_key': 'certificate_1_exam'},
                        files={'file': ('FAKE-photo.pdf', pdf(True), 'application/pdf')}).status_code == 409
     assert client.get(uploaded['file_url']).content == source
     listed = client.get('/api/officer/applications', params={'role': 'province',

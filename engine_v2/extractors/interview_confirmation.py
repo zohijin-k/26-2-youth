@@ -100,10 +100,16 @@ def extract(pages: list[tuple[PageImage, OcrResult]], today: date | None = None)
     signed_company = companies[-1] if len(companies) > 1 else None
     industry = job.find(lines, INDUSTRY_LABELS, job.parse_text, stop=STOP, below=False)
     interview = job.find(lines, INTERVIEW_DATE_LABELS, job.parse_date, stop=STOP, below=False)
+    interview_state = job.labeled_date_state(lines, INTERVIEW_DATE_LABELS, STOP)
+    if interview_state != "verified":
+        interview = None
     place = job.find(lines, PLACE_LABELS, job.parse_text, stop=STOP, below=False)
     applied = job.find(lines, JOB_LABELS, job.parse_text, stop=STOP, below=False)
     confirmed = _confirm_date(lines)
     issued = job.find_all(lines, ISSUE_DATE_LABELS, job.parse_date, stop=STOP, below=False)
+    issue_state = job.labeled_date_state(lines, ISSUE_DATE_LABELS, STOP)
+    if issue_state in {"ambiguous", "invalid"}:
+        issued = []
     issue_values = {hit.value for hit in issued}
     if len(issue_values) == 1:
         hit = issued[0]
@@ -122,6 +128,11 @@ def extract(pages: list[tuple[PageImage, OcrResult]], today: date | None = None)
         common.Validation("company_found", company is not None),
         common.Validation("interview_date_found", interview is not None),
     ]
+    if issue_state in {"ambiguous", "invalid"}:
+        validations.append(common.Validation("issue_date_" + issue_state, False))
+    if interview_state in {"ambiguous", "invalid"}:
+        validations.append(common.Validation(
+            "interview_date_unambiguous" if interview_state == "ambiguous" else "interview_date_valid", False))
     if not_future is not None:
         validations.append(common.Validation("interview_date_not_future", not_future))
     if in_order is not None:

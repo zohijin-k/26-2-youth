@@ -177,3 +177,9 @@ Required dynamic text uses trimmed emptiness checks at final-check, submit and r
 
 
 Generic submitted documents are immutable: deny deletes and uploads after submission. Generic replacements use fresh directories and replace rows in one save transaction; original bytes remain available if processing fails. Serialize owner-authorized generic mutations per application/event loop in the local ASGI process. Interrupted generic merges retain FAIL and mark only newly saved incomplete rows NEEDS_REVIEW. Preserve all legacy document assessment behavior.
+
+## Resident explicit issue-label recovery (2026-11-30)
+
+Keep the measured upper-right Korean-date reader unchanged. Only when it has no date and the upper title identifies a resident abstract, accept exactly one complete observed line starting with an existing issue label (발급일/발급일자/발행일/발행일자/발급년월일/교부일자), followed only by a valid numeric or Korean date. Every word must score at least .85. Count damaged/competing labeled lines before validation; never select a valid subset, an address-history date, a prose example or a guessed character. Retain source words/bbox and existing cross-page/date confidence checks. A recovered date does not waive the resident auto-PASS hold, history uncertainty, independent FAIL or identity policy.
+
+`test_resident_issue_label.py` covers positive recovery, ambiguous/invalid/prose/no-label negatives, unchanged legacy dates and distinct requester/subject fields. Requester identity must never fill missing subject fields. The original generic qualification reader remains unchanged: only the notification contract selects its dedicated subscriber cells; do not add first-name/date matching for the development corpus.

@@ -16,6 +16,18 @@ os.environ.setdefault("OCR_READ_ISOLATION", "thread")
 # fixture 판독을 명시적으로 켠다. 앱을 정상 실행하면 꺼져 있다(test_fixture_ocr_isolation).
 enable_synthetic_fixture_ocr_for_tests()
 
+# The historical synthetic interview fixture called its explicit company field
+# 면접기업. Expose the current canonical 회사명 too, in tests only, so unrelated
+# receipt/CAS scenarios have complete interview evidence under the new contract.
+# No real reader, filename/content matching or server fixture gate changes.
+from dataclasses import replace
+from demo.backend.ocr.fixture import FIXTURES
+from demo.backend.rules.doc_types import DocType
+for _key, _reading in list(FIXTURES.items()):
+    if (_reading.detected_doc_type == DocType.INTERVIEW_CONFIRMATION
+            and "면접기업" in _reading.fields):
+        FIXTURES[_key] = replace(_reading, fields={**_reading.fields, "회사명": _reading.fields["면접기업"]})
+
 SAMPLES_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "samples"
 
 

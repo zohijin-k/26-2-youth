@@ -224,7 +224,9 @@ def _resident_abstract(program: ProgramConfig) -> DocRequirement:
     """주민등록초본 — 두 사업 공통이지만 세부 요건이 다르다.
 
     두배적금은 거주기간 배점(25점)과 병역사항 확인이 붙어 주소변동내역·병역사항이
-    필수다. 취업패키지는 도내 거주 확인이 전부라 그 요건이 없다.
+    필수다. 취업패키지 공고에는 주소이력 포함 요건이 명시되지 않았지만,
+    doc_check는 주소변동내역 미포함을 FAIL로 처리한다. 기관 확인 전에는
+    '요건 없음'으로 확정하지 않는다(handoff/19-final-policy-audit.md).
     """
     notes = ["주민등록번호 뒷자리가 표시되어야 합니다."]
     if program.code == DOUBLE_SAVINGS:

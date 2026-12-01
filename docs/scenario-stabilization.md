@@ -1,6 +1,6 @@
 # Standalone scenario stabilization (2026-11-23)
 
-PRODUCTION_NOT_READY. Synthetic temporary databases/files only; no production migration or deployment.
+Synthetic temporary databases/files only; no production migration or deployment.
 
 P4/P6/P16/P18 failed on both youth main `19a56fa7137133bfbdee2d8ea920b62b0ad62fbf` and README PR #36 HEAD `43a09665cde26f072653967aa214daa00ffc7276`. Their four source blobs were identical at those refs. These failures predate the README change and the receipt PR.
 

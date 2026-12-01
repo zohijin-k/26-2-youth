@@ -54,3 +54,16 @@ renders RejectionTable (application number, name, `decided_at`, `reject_notice`)
 Pick the table shape from the server-applied filters (`shownTabOf`), never the tab
 just clicked, or the previous tab's rows flash as rejections. The built-in console
 keeps `status=reject` in the URL.
+
+## Generic OCR review evidence (2026-12-01)
+
+Generic document cards must expose extracted fields in their detail disclosure,
+next to an action selecting that same original in DocumentViewer. Reuse
+`fieldDisplay`, `ocrFieldCaution` and `sourceReviewStatus` from built-in review.
+Identity, date and amount labels must remain readable; uncertain values carry
+`미확인 보조값` and the actual source-certainty explanation. A historical PASS
+with an unverified source displays NEEDS_REVIEW; confirmed FAIL stays FAIL.
+These are display helpers only: never rewrite stored evidence or change approval
+checks, fingerprints, review revisions or Document AI policy for this UX change.
+Verify the actual generic API with Chromium at 360, 768 and 1440 px, including
+byte-equal originals and the absence of horizontal page overflow.

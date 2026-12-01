@@ -326,3 +326,47 @@ def to_field(hit: Hit, checks: list[bool], page_map: dict[int, PageImage],
 def raw_field(value, raw: str, words: list[Word], checks: list[bool], page_map: dict[int, PageImage],
               sources: dict[int, FieldSource]) -> ExtractedField:
     return common.make_field(value, raw, words, page_map, common.confidence(checks), sources)
+
+
+def labeled_date_state(lines, labels, stop, *, below=False):
+    """Inspect every labeled candidate, including two dates in one cell.
+
+    Never select the first of competing dates or a valid subset of damaged
+    candidates. Repeated identical dates are consistent. Other date labels do
+    not supply an interview date. Regression: test_interview_required_evidence.
+    """
+    label = re.compile("|".join(r"\s*".join(map(re.escape, value)) for value in sorted(labels, key=len, reverse=True)))
+    values, invalid = set(), False
+    for index, line in enumerate(lines):
+        text = line_text(line)
+        for found in label.finditer(text):
+            tail = text[found.end():]
+            if tail and "가" <= tail[0] <= "힣":
+                continue  # "면접일은 ..." is prose, not another date cell.
+            boundary = stop.search(tail)
+            tail = tail[:boundary.start()] if boundary else tail
+            if below and not tail.strip(" :："):
+                hit = find(lines[index:index + 3], labels, parse_date, stop=stop, below=True)
+                if hit is not None and not hit.same_line:
+                    tail = hit.raw
+            normalized = common.normalize_format_text(unglue_time(tail))
+            matches = list(common.DATE_RE.finditer(normalized))
+            matches += list(common.COMPACT_DATE_RE.finditer(normalized))
+            residue = normalized
+            for match in sorted(matches, key=lambda item: item.start(), reverse=True):
+                residue = residue[:match.start()] + " " + residue[match.end():]
+            if re.search(r"[12][0-9?OIl]{3}\s*[-./년]", residue):
+                invalid = True
+            if not matches:
+                invalid = True
+            for match in matches:
+                value = common.parse_date(match.group())
+                if value is None:
+                    invalid = True
+                else:
+                    values.add(value)
+    if len(values) > 1:
+        return "ambiguous"
+    if invalid:
+        return "invalid"
+    return "verified" if values else "missing"

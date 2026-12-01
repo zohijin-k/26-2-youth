@@ -161,7 +161,8 @@ def test_no_date_policy_does_not_manufacture_missing_date_review():
     req = replace(requirement(), date_basis='none', check_declared_date=False,
                   min_issue_date=None, max_issue_date=None)
     ocr = OcrResult(detected_doc_type=req.doc_type, confidence=.95, image_quality=1,
-                    fields={}, tier='localocr', engine='pdftext')
+                    fields={'성명':'합성가상','회사명':'합성회사','면접일':'2026-11-01'},
+                    tier='localocr', engine='pdftext')
     assert check_document(req, ocr, None, 'pdf').status == 'PASS'
 
 
@@ -350,3 +351,11 @@ def test_old_issue_date_cannot_be_hidden_by_later_interview_slot(client,tmp_path
     assert 'DOCUMENT_ISSUED_TOO_EARLY' in observed[0]['codes'],result
     # Youth blocks confirmed upload FAIL; officer keeps its existing private-date projection.
     assert readiness['can_submit'] is False and submitted.status_code==400,result
+
+
+# Preserve this module's original parser/policy predicate independently of D10-b.
+# The production-default hold is exercised in test_nonresident_text_pdf.
+from demo.backend.tests.text_pdf_hold import text_pdf_hold_off  # noqa: F401,E402
+import pytest as _d10b_pytest
+pytestmark = [*(globals().get("pytestmark", []) if isinstance(globals().get("pytestmark", []), list)
+               else [globals()["pytestmark"]]), _d10b_pytest.mark.usefixtures("text_pdf_hold_off")]

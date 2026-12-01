@@ -31,7 +31,7 @@ from engine.stage1_document_check import (  # noqa: E402
 )
 from engine_v2.extractors.nhis_payment import has_failed_payment_validation  # noqa: E402
 
-from .rules.document_dates import document_date, requires_date  # noqa: E402
+from .rules.document_dates import document_date, requires_date, decision_date_confidence  # noqa: E402
 from .rules.doc_types import CONFUSION_GROUPS, DocType  # noqa: E402
 from .rules.programs import DOUBLE_SAVINGS, JOB_PACKAGE, PROGRAMS, ProgramConfig  # noqa: E402
 
@@ -216,6 +216,28 @@ def to_engine_documents(rows: list[dict[str, Any]], requirements=None) -> list:
         doc_type = row.get("doc_type") or row.get("expected_doc_type") or ""
         confidence = float(row.get("confidence") or 0.0)
         req = by_slot.get(row.get("slot_key"))
+        from .rules.manual_evidence import requires_manual_evidence
+        evidence_review = requires_manual_evidence(doc_type, row.get("ocr_tier"))
+        from engine_v2.pipeline.text_layer_trust import needs_text_review, source_reason
+        source = source_reason(doc_type, row.get("ocr_tier"), row.get("ocr_engine"),
+                               row.get("fallback_reason"), row.get("file_format") or "pdf")
+        text_review = ((req is None or getattr(req, "upload", True)) and needs_text_review(doc_type, row.get("ocr_tier"),
+                       row.get("ocr_engine"), source, row.get("file_format") or "pdf"))
+        evidence_review |= text_review
+        from .rules.job_pages import JOB_TYPES, incomplete_job_pages
+        if doc_type in JOB_TYPES:
+            fields = row.get("fields") or {}
+            failed = set(fields.get("판독검증실패", "").replace(" ", "").split(","))
+            evidence_review |= incomplete_job_pages(fields, row.get("page_count") or 1)
+            if doc_type in {DocType.EXAM_CONFIRMATION, DocType.EXAM_TRANSCRIPT}:
+                evidence_review |= not fields.get("성명") or bool(failed & {
+                    "exam_date_ambiguous", "exam_date_invalid", "issue_date_ambiguous", "issue_date_invalid"})
+        if (req is not None and req.doc_type is DocType.INTERVIEW_CONFIRMATION
+                and doc_type == str(DocType.INTERVIEW_CONFIRMATION)):
+            from .rules.interview_evidence import review_fields
+            # Reuse must not trust the historical cached PASS from the former
+            # missing-interview-date counterexample. Preserve stored snapshots.
+            evidence_review |= bool(review_fields(row.get("fields") or {}))
         # A generated electronic consent is dated by its authenticated consent event,
         # not a printed issue label. Uploaded paper consent still uses observed fields.
         electronic_consent = req is not None and not req.upload and req.slot_key == "admin_info_consent"
@@ -230,17 +252,19 @@ def to_engine_documents(rows: list[dict[str, Any]], requirements=None) -> list:
             confidence = min(confidence, 0.4)
         payment_failed = (doc_type == str(DocType.NHIS_PAYMENT) and
                           has_failed_payment_validation(row.get("fields") or {}))
-        if payment_failed or (row.get("status") == "NEEDS_REVIEW" and confidence >= engine_config.OCR_CONFIDENCE_THRESHOLD):
+        if payment_failed or (row.get("status") == "NEEDS_REVIEW" and not text_review and confidence >= engine_config.OCR_CONFIDENCE_THRESHOLD):
             confidence = min(confidence, 0.4)
         documents.append(
             engine_models.Document(
                 doc_type=str(doc_type),
                 file_format=row.get("file_format") or "pdf",
                 ocr_confidence=confidence,
+                date_confidence=(decision_date_confidence(row.get("fields") or {}, req.date_basis, row.get("fallback_reason")) if req is not None else None),
                 image_quality_score=float(row.get("image_quality") or 0.0),
                 has_signature=row.get("has_signature"),
                 issue_date=issue_date,
                 slot_key=row.get("slot_key"),
+                required_evidence_review=evidence_review,
                 declared_issue_date=row.get("declared_issue_date"),
                 extracted_fields=dict(row.get("fields") or {}),
                 is_encrypted_or_corrupted=bool(row.get("is_encrypted")),

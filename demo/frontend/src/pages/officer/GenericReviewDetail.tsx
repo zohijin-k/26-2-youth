@@ -7,6 +7,9 @@ import { officerDestination, officerLabel } from './officer-modern-model.ts'
 import { useReviewDraft } from './useReviewDraft.ts'
 import { reviewSaveError } from './review-save.ts'
 import ReviewSaveStatus from './ReviewSaveStatus.tsx'
+import { ocrFieldCaution, sourceReviewStatus } from './ocr-field-caution.ts'
+import { fieldDisplay } from './reason-labels.ts'
+import './ocr-field-caution.css'
 import './generic-review.css'
 import './program-modern-workspace.css'
 
@@ -50,10 +53,26 @@ function GenericReviewContent({ postingId, applicationId, onBack, onReject }: Pr
           {data.documents.map((item) => {
             const id = item.slot_key === 'written' ? 'written' : String(item.document_id)
             const reason = item.findings[0]?.message || '제출 원본을 확인해 주세요.'
+            const caution = ocrFieldCaution(item.ocr_fallback_reason, item.ocr_confidence)
+            const status = sourceReviewStatus(item.status, item.ocr_fallback_reason, item.ocr_confidence)
             return <section className="om-review__card" key={item.document_id}>
-              <div className="om-review__card-head"><strong>{item.label}</strong><span className={`om-chip${item.status === 'PASS' ? ' om-chip--success' : item.status === 'FAIL' ? ' om-chip--danger' : ' om-chip--warning'}`}>{officerLabel(item.status)}</span></div>
+              <div className="om-review__card-head"><strong>{item.label}</strong><span className={`om-chip${status === 'PASS' ? ' om-chip--success' : status === 'FAIL' ? ' om-chip--danger' : ' om-chip--warning'}`}>{officerLabel(status)}</span></div>
               <p className="om-review__reason" title={reason}>{reason}</p>
-              {(item.ocr_engine || item.findings.length > 0 || item.ocr_fallback_reason) && <details><summary>자세히</summary><div className="om-review__details">{item.findings.map((finding, index) => <p key={index}>{finding.message}</p>)}{item.ocr_engine && <p>판독 방식: {officerLabel(item.ocr_engine, '기타 판독 방식')}</p>}{item.ocr_fallback_reason && <p>{/[가-힣]/.test(item.ocr_fallback_reason) ? item.ocr_fallback_reason : '보조 판독 경로를 사용했습니다.'}</p>}</div></details>}
+              {(item.ocr_engine || item.findings.length > 0 || item.ocr_fallback_reason || Object.keys(item.extracted).length > 0) && <details><summary>자세히</summary><div className="om-review__details">
+                {item.findings.map((finding, index) => <p key={index}>{finding.message}</p>)}
+                {item.ocr_engine && <p>판독 방식: {officerLabel(item.ocr_engine, '기타 판독 방식')}</p>}
+                {caution ? <p className="ocr-field-caution" role="note" data-ocr-field-caution>{caution}</p>
+                  : item.ocr_fallback_reason && <p>{/[가-힣]/.test(item.ocr_fallback_reason) ? item.ocr_fallback_reason : '보조 판독 경로를 사용했습니다.'}</p>}
+                {Object.keys(item.extracted).length > 0 && <>
+                  <button type="button" className="generic-review__doc-link" onClick={() => setActive(item.document_id)}>{item.label} 원본 보기</button>
+                  <dl className="generic-review__ocr-fields" data-generic-ocr-fields aria-label={`${item.label} 판독 보조값`}>{Object.entries(item.extracted).map(([key, value]) => {
+                    const shown = fieldDisplay(key, value)
+                    return <div key={key}><dt>{shown.label}</dt><dd>{shown.items.join(' · ')}{caution && <small className="ocr-field-tag">미확인 보조값</small>}
+                      {shown.diagnostic && <details><summary>감사·진단 정보</summary><p>저장값: <code>{shown.diagnostic}</code></p></details>}
+                    </dd></div>
+                  })}</dl>
+                </>}
+              </div></details>}
               <label className="om-review__check"><input type="checkbox" disabled={busy || draft.needsCheck || data.status === 'decided'} checked={data.checks.current && data.checks.document_ids.includes(id)} onChange={(event) => toggle('document_ids', id, event.target.checked)} />{item.label} 원본 확인함</label>
             </section>
           })}

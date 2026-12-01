@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "official_development_repository": "https://github.com/zohijin-k/26-2-capstone",
+  "source_commit": "3e1e5f8144bc2f8443dd57d0824a42c9e7b4b088",
+  "source_path": "apps/youth",
+  "source_git_tree": "0838d0fca974938c994acc0bdae052ca97db1d09",
+  "source_full_tree_sha256": "eeb599ec1cd09f26516596a871ee32f20884f6c737d5e36f1232fb66d218272a",
+  "normalized_tree_sha256": "c59626933f856a6c59e66ee4f7562887cf43dca2a7137d89b83accfbc32a4a52",
+  "normalization": "Exclude only root README.md for standalone navigation adaptation; all other tracked source files, modes and bytes must agree. Additional snapshot metadata and applicant CI are declared separately.",
+  "compatibility_differences": {
+    "modified": [
+      "README.md"
+    ],
+    "added": [
+      "MONOREPO_SNAPSHOT.json"
+    ],
+    "reason": "Standalone navigation/provenance and applicant-only CI; no executable application code differences."
+  },
+  "pre_sync_main": "b9a0b90c46347dff90e8f64121a506fccda91e36",
+  "preserve_branch": "preserve/pre-final-sync-20261201",
+  "deployment_performed": false,
+  "rights_status": "RIGHTS_REVIEW_PENDING",
+  "delivery_status": "DELIVERY_PENDING"
+}
