@@ -19,15 +19,15 @@ test('officer scoped tokens keep every applicant token name and value', () => {
   assert.match(officer, /\.om\s*\{/)
 })
 test('publication stays blocked while any individual confirmation remains', () => {
-  assert.equal(canStartPublication({ pendingCount: 1, formsConfirmed: true }), false)
+  assert.equal(canStartPublication({ documentCount: 1, criterionCount: 1, pendingCount: 1, formsConfirmed: true }), false)
 })
 test('unsaved analysis edits may start the save-before-publish transaction', () => {
-  assert.equal(canStartPublication({ pendingCount: 0, formsConfirmed: true, draftDirty: true }), true)
+  assert.equal(canStartPublication({ documentCount: 1, criterionCount: 1, pendingCount: 0, formsConfirmed: true, draftDirty: true }), true)
 })
 test('unconfirmed or unsaved templates cannot start publication', () => {
-  assert.equal(canStartPublication({ pendingCount: 0, formsConfirmed: false }), false)
-  assert.equal(canStartPublication({ pendingCount: 0, formsConfirmed: true, layoutDirty: true }), false)
-  assert.equal(canStartPublication({ pendingCount: 0, formsConfirmed: true, busy: true }), false)
+  assert.equal(canStartPublication({ documentCount: 1, criterionCount: 1, pendingCount: 0, formsConfirmed: false }), false)
+  assert.equal(canStartPublication({ documentCount: 1, criterionCount: 1, pendingCount: 0, formsConfirmed: true, layoutDirty: true }), false)
+  assert.equal(canStartPublication({ documentCount: 1, criterionCount: 1, pendingCount: 0, formsConfirmed: true, busy: true }), false)
 })
 test('pending evidence shows one-line preview while confirmed evidence starts collapsed', () => {
   assert.deepEqual(evidencePresentation({ needs_review: true, confidence: 0.8, quote: '공고문 근거' }), { showPreview: true, expanded: false, chip: null, hasSource: true })
@@ -78,4 +78,12 @@ test('a reference card is told apart from a suggestion and shows the kind with t
   assert.deepEqual(suggestionPresentation({ type: 'income', reference: true, read: '60% 이하' }), { chip: 'AI 참고 · 담당자가 직접 확인', read: '중위소득 · 60% 이하' })
   assert.deepEqual(suggestionPresentation({ type: 'unknown_kind', reference: true, read: '값' }), { chip: 'AI 참고 · 담당자가 직접 확인', read: '기준 · 값' })
   assert.deepEqual(suggestionPresentation({ type: 'residence', reference: true }), { chip: 'AI 참고 · 담당자가 직접 확인', read: null })
+})
+
+// A confirmed empty list must not look ready when the server requires an item.
+test('publication requires existing backend minimum document and criterion items', () => {
+  const ready = { pendingCount: 0, formsConfirmed: true, documentCount: 1, criterionCount: 1 }
+  assert.equal(canStartPublication({ ...ready, criterionCount: 0 }), false)
+  assert.equal(canStartPublication({ ...ready, documentCount: 0 }), false)
+  assert.equal(canStartPublication(ready), true)
 })

@@ -435,6 +435,7 @@ export default function DocumentUpload({applicationId, onProgress, onPendingChan
   const [recoveryNotice, setRecoveryNotice] = useState('')
   const recoveryLock = useRef(false)
   const attempts = useRef(new Map<string, number | null>())
+  const attemptVersions = useRef(new Map<string, string | null>())
   const dirty = useRef(false)
   const [removeTarget, setRemoveTarget] = useState<UploadedDocument | null>(null)
   const [preparingCount, setPreparingCount] = useState(0)
@@ -474,6 +475,7 @@ export default function DocumentUpload({applicationId, onProgress, onPendingChan
     const generation = epoch.current
     revision.current += 1; dirty.current = true
     attempts.current.set(item.id, checklist?.items.find((row) => row.slot_key === item.slotKey)?.documents[0]?.document_id ?? null)
+    attemptVersions.current.set(item.id, checklist?.items.find((row) => row.slot_key === item.slotKey)?.documents[0]?.document_version ?? null)
     let sentAt: number | null = null
     dispatch({ type: 'start', id: item.id, now: Date.now() })
     uploadDocument(applicationId, item.slotKey, item.file, item.declared, {
@@ -515,8 +517,8 @@ export default function DocumentUpload({applicationId, onProgress, onPendingChan
       if (generation !== epoch.current) return
       setChecklist(next)
       const row = next.items.find((item) => item.slot_key === job.slotKey)
-      if (!row || slotChange(attempts.current.get(job.id) ?? null, row.documents) === 'changed') {
-        dispatch({ type: 'clearSlot', slotKey: job.slotKey }); attempts.current.delete(job.id)
+      if (!row || slotChange(attempts.current.get(job.id) ?? null, row.documents, attemptVersions.current.get(job.id)) === 'changed') {
+        dispatch({ type: 'clearSlot', slotKey: job.slotKey }); attempts.current.delete(job.id); attemptVersions.current.delete(job.id)
         URL.revokeObjectURL(job.previewUrl); urls.current.delete(job.previewUrl)
         setRecoveryNotice('서버의 서류 상태가 변경되었습니다. 원본과 결과를 확인해 주세요. 파일은 다시 전송하지 않았습니다.')
       } else { setRecoveryNotice('서버 목록을 확인했습니다. 재전송 전에 안내를 확인해 주세요.'); setRetryConfirm(job) }
@@ -546,8 +548,9 @@ export default function DocumentUpload({applicationId, onProgress, onPendingChan
     if (!removeTarget || deleting) return
     const doc = removeTarget
     setRemoveTarget(null); setDeleting(true)
-    try { await deleteDocument(applicationId, doc.document_id); revision.current += 1; await refresh() }
+    try { await deleteDocument(applicationId, doc.document_id, doc.document_version); revision.current += 1; await refresh() }
     catch (error: unknown) {
+      try { revision.current += 1; await refresh() } catch { setError('최신 서류 목록을 확인하지 못했습니다. 목록을 다시 확인한 뒤 현재 원본을 확인해 주세요.') }
       const message = friendlyError(error, '서류를 삭제하지 못했습니다. 다시 시도해 주세요.')
       if (checklist?.items.some((item) => item.slot_key === doc.slot_key)) setProblems((current) => ({ ...current, [doc.slot_key]: message }))
       else setError(message)

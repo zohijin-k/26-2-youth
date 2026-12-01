@@ -1,4 +1,5 @@
 """Synthetic managed-account integrity and immutable stored originals."""
+from demo.backend.tests.security_support import document_delete_headers
 from pathlib import Path
 
 from demo.backend import models
@@ -33,7 +34,7 @@ def test_deleting_real_copy_restores_requirement_even_after_stale_autosave(clien
     aid = managed_application(client)
     uploaded = upload_bankbook(client, aid).json()
     assert not missing_copy(client, aid)
-    assert client.delete(f'/api/applications/{aid}/documents/{uploaded["document_id"]}').status_code == 200
+    assert client.delete(f'/api/applications/{aid}/documents/{uploaded["document_id"]}', headers=document_delete_headers(uploaded['document_id'])).status_code == 200
     response = client.patch(f'/api/applications/{aid}', json={'form1': {'bankbookFileName': uploaded['file_name']}})
     assert not response.json()['form1_json'].get('bankbookFileName')
     assert missing_copy(client, aid)
@@ -73,5 +74,5 @@ def test_submitted_copy_cannot_be_replaced_or_deleted(client):
         session.add(saved)
         session.commit()
     assert upload_bankbook(client, aid).status_code == 409
-    assert client.delete(f'/api/applications/{aid}/documents/{uploaded["document_id"]}').status_code == 409
+    assert client.delete(f'/api/applications/{aid}/documents/{uploaded["document_id"]}', headers=document_delete_headers(uploaded['document_id'])).status_code == 409
     assert client.get(uploaded['file_url']).status_code == 200

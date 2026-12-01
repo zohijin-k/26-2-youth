@@ -1,4 +1,5 @@
 """Submitted generic evidence must remain present after a passing review."""
+from demo.backend.tests.security_support import document_delete_headers
 from sqlmodel import select
 
 from demo.backend import models
@@ -26,7 +27,7 @@ def test_owner_cannot_remove_or_replace_submitted_passing_evidence(client, monke
     with models.get_session() as session:
         review = session.exec(select(models.Review).where(models.Review.application_id == row['id'])).one()
         assert review.final_status == 'PASS'
-    assert client.delete(base + f'/documents/{uploaded["document_id"]}').status_code == 409
+    assert client.delete(base + f'/documents/{uploaded["document_id"]}', headers=document_delete_headers(uploaded['document_id'])).status_code == 409
     assert client.post(base + '/documents', data={'slot_key': 'certificate_1_exam'},
                        files={'file': ('FAKE-photo.pdf', pdf(True), 'application/pdf')}).status_code == 409
     assert client.get(uploaded['file_url']).content == source

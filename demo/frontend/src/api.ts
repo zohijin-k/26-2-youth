@@ -1,3 +1,5 @@
+import { validDocumentVersion, DOCUMENT_REFRESH_COPY } from './lib/document-version.ts'
+import { parseRetryAfter } from './lib/retry-after.ts'
 import { requireReviewRevision, requireReviewRevisions } from './lib/review-revision.ts'
 /** 백엔드 호출. vite dev 서버가 /api 를 :8000 으로 프록시한다. */
 
@@ -171,6 +173,8 @@ export interface Finding {
 export type DocStatus = 'PASS' | 'FAIL' | 'NEEDS_REVIEW'
 
 export interface UploadedDocument {
+  /** Missing on older cached metadata; destructive actions must first refresh. */
+  document_version?: string
   document_id: number
   slot_key: string
   file_name: string
@@ -345,7 +349,7 @@ async function form<T>(path: string, body: FormData): Promise<T> {
   officerSessionResponse(path, res)
   if (!res.ok) {
     const data = await res.json().catch(() => null)
-    throw new HttpError(res.status, typeof data?.detail === 'string' ? data.detail : `업로드 실패 (${res.status})`)
+    throw new HttpError(res.status, typeof data?.detail === 'string' ? data.detail : `업로드 실패 (${res.status})`, undefined, parseRetryAfter(res.headers.get('Retry-After')))
   }
   return res.json() as Promise<T>
 }
@@ -532,7 +536,7 @@ export function uploadDocument(
     request.onload = () => {
       clean()
       if (request.status >= 200 && request.status < 300 && request.response?.document_id) resolve(request.response as UploadedDocument)
-      else reject(new HttpError(request.status, typeof request.response?.detail === 'string' ? request.response.detail : `업로드 실패 (${request.status})`))
+      else reject(new HttpError(request.status, typeof request.response?.detail === 'string' ? request.response.detail : `업로드 실패 (${request.status})`, undefined, parseRetryAfter(request.getResponseHeader?.('Retry-After') ?? null)))
     }
     request.onerror = () => { clean(); reject(new TypeError('Network request failed')) }
     request.onabort = () => { clean(); reject(new DOMException('Request aborted', 'AbortError')) }
@@ -550,10 +554,12 @@ export function uploadMerged(id: number, file: File) {
   return form<MergedUploadResult>(`/api/applications/${id}/documents`, body)
 }
 
-export const deleteDocument = (id: number, documentId: number) =>
-  json<{ deleted: string }>(`/api/applications/${id}/documents/${documentId}`, {
-    method: 'DELETE',
+export const deleteDocument = (id: number, documentId: number, documentVersion?: string) => {
+  if (!validDocumentVersion(documentVersion)) return Promise.reject(new HttpError(428, DOCUMENT_REFRESH_COPY))
+  return json<{ deleted: string }>(`/api/applications/${id}/documents/${documentId}`, {
+    method: 'DELETE', headers: { 'If-Match': `"${documentVersion}"` },
   })
+}
 
 /** 취업지원패키지 지원 항목 — 저장된 선택과 예상 지원금. */
 export const fetchSubsidyItems = (id: number) =>
@@ -876,6 +882,7 @@ export interface ReviewDetailData {
   status: string
   submitted_at: string | null
   ai: {
+    evidence_review_required?: boolean
     final_status: DocStatus | null
     final_status_label: string
     stage1_status: string | null

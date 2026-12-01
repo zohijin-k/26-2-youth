@@ -106,7 +106,7 @@ export default function ProgramPreviewEditor({ postingId, onBack, onPostingChang
   }
   const transition = async (action: 'publish' | 'unpublish' | 'close') => {
     if (!data || !draft || busy || templateBusy) return
-    if (action === 'publish' && !canStartPublication({ pendingCount: pendingDraftItems(draft).length, formsConfirmed: data.forms.length > 0 && data.forms.every((form) => form.confirmed), layoutDirty })) return
+    if (action === 'publish' && !canStartPublication({ pendingCount: pendingDraftItems(draft).length, documentCount: draft.required_docs.length, criterionCount: draft.criteria.length, formsConfirmed: data.forms.length > 0 && data.forms.every((form) => form.confirmed), layoutDirty })) return
     setBusy(true); setError(''); setMessage(''); setPublishReasons([]); setFailedAction(null)
     try {
       if (action === 'publish') {
@@ -140,9 +140,13 @@ export default function ProgramPreviewEditor({ postingId, onBack, onPostingChang
   const formPending = data.forms.flatMap((form) => Object.entries(form.layout.fields || {}).filter(([, field]) => field.needs_review !== false).map(([id, field]) => ({ id: `form-${form.id}-${id}`, formId: form.id, key: id, label: field.label || '서식 입력칸' })))
   const unconfirmedForms = data.forms.filter((form) => !form.confirmed && !formPending.some((item) => item.formId === form.id))
   const formCount = formPending.length + unconfirmedForms.length + (data.forms.length ? 0 : 1)
-  const remaining = pending.length + formCount
+  const missingItems = [
+    ...(!draft.required_docs.length ? [{ id: 'documents', label: '업로드 서류를 하나 이상 추가해 주세요.' }] : []),
+    ...(!draft.criteria.length ? [{ id: 'criteria', label: '신청 자격 기준을 하나 이상 추가해 주세요.' }] : []),
+  ]
+  const remaining = pending.length + formCount + missingItems.length
   const labels = new Map<string, string>([['title', '사업 제목'], ['period', '신청 기간'], ['guidance', '안내문'], ...draft.required_docs.map((item): [string, string] => [item.id, item.original_label || item.label]), ...draft.criteria.map((item): [string, string] => [item.id, item.label])])
-  const canPublish = canStartPublication({ busy: busy || templateBusy, pendingCount: pending.length, formsConfirmed: data.forms.length > 0 && data.forms.every((form) => form.confirmed), layoutDirty, draftDirty: dirty })
+  const canPublish = canStartPublication({ busy: busy || templateBusy, pendingCount: pending.length, documentCount: draft.required_docs.length, criterionCount: draft.criteria.length, formsConfirmed: data.forms.length > 0 && data.forms.every((form) => form.confirmed), layoutDirty, draftDirty: dirty })
   const jump = (id: string) => document.getElementById(`preview-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const confirm = (item: DraftEvidence) => {
     const mark = <T extends DraftEvidence>(value: T): T => value.id === item.id ? { ...value, needs_review: false } : value
@@ -182,8 +186,8 @@ export default function ProgramPreviewEditor({ postingId, onBack, onPostingChang
     { id: 'title', label: '① 제목·기간', count: Number(draft.title.needs_review) + Number(draft.period.needs_review) },
     { id: 'guidance', label: '② 안내문', count: Number(draft.guidance.needs_review) },
     { id: 'forms', label: '③ 서식', count: formCount },
-    { id: 'documents', label: '④ 업로드 서류', count: draft.required_docs.filter((item) => item.needs_review).length },
-    { id: 'criteria', label: '⑤ 자격 기준', count: draft.criteria.filter((item) => item.needs_review).length },
+    { id: 'documents', label: '④ 업로드 서류', count: draft.required_docs.filter((item) => item.needs_review).length + Number(!draft.required_docs.length) },
+    { id: 'criteria', label: '⑤ 자격 기준', count: draft.criteria.filter((item) => item.needs_review).length + Number(!draft.criteria.length) },
   ]
   const startEditing = () => setConfirmation({ title: '사업 수정', description: '수정하는 동안 신청자 화면에서 이 사업이 내려갑니다. 고친 뒤 다시 올려 주세요.', label: '게시 내리고 수정', perform: () => void transition('unpublish') })
   const hasApplications = data.posting.application_count > 0
@@ -205,6 +209,7 @@ export default function ProgramPreviewEditor({ postingId, onBack, onPostingChang
         {progress.map((item) => <button type="button" className="om-chip" key={item.id} onClick={() => jump(item.id)}>{item.label} {item.count ? item.count : '✓'}</button>)}
         <div className={`program-preview__remaining${remaining || layoutDirty ? ' is-pending' : ''}`}>
           {remaining === 0 && !layoutDirty ? <span className="om-chip om-chip--success" role="status">모두 작성완료</span> : <OfficerMenu label={`남은 확인 ${remaining}개 보기`} actions={[
+            ...missingItems.map((item) => ({ label: item.label, onSelect: () => jump(item.id) })),
             ...pending.map((item) => ({ label: labels.get(item.id) || '확인할 항목', onSelect: () => jump(item.id) })),
             ...formPending.map((item) => ({ label: `${item.label} · 서식`, disabled: layoutDirty || templateBusy, onSelect: () => { setFocusField({ formId: item.formId, key: item.key, nonce: Date.now() }); jump('forms') } })),
             ...unconfirmedForms.map((form) => ({ label: `${form.file_name} · 서식 확정 필요`, onSelect: () => jump('forms') })),

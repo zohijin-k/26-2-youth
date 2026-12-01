@@ -39,3 +39,32 @@ the production authorization guard. Retire only authorized anonymous-success
 expectations and record their exact names and before/after results.
 
 Original files (`GET /api/files/{document_id}`) are looked up twice: `GenericApplicantAccess` resolves the document to its application for the owner check, and the handler loads the same id again. `Document.id` is a plain SQLite rowid, so deleting the newest document hands its id to the next insert of any application. The middleware therefore records the application it authorised in the request state (`api.files.AUTHORIZED_APPLICATION`, applicant requests only) and the handler returns 403 when its own row belongs to another application (11-29, reproduced on a real server). Officer sessions record nothing and still open every original. Test: `test_file_owner_recheck.py`.
+
+
+## IU-01 conditional document identity (2026-12-02)
+
+SQLite document IDs can be reused after deleting the greatest row. Every applicant
+document projection now returns opaque `document_version` (64 lowercase SHA256
+hex over immutable row ID/application/path/uploaded timestamp identity), and a
+`file_url` with `?version=<token>`. Append identity fields after content masking;
+a random hash is protocol data and must not be rewritten as a personal number.
+The token reveals no stored path and is not an ownership credential.
+
+DELETE `/api/applications/{id}/documents/{document_id}` requires exactly quoted
+`If-Match: "<document_version>"`. Missing token is 428; stale/malformed/wildcard/weak
+token is 412 with fixed refresh guidance. Existing ownership denial403, draft
+conflict409 and document-membership404 checks take precedence. Validate the token
+inside the existing application/SQLite write transaction before any journal or
+filesystem change; preserve rollback, original bytes and immutable submissions.
+No migration/backfill or stored verdict rewrite. A current explicit confirmation
+can delete only its observed original version, even when a new upload reuses both
+ID and basename.
+
+GET `/api/files/{id}?version=<token>` validates optional version after owner
+recheck and returns404 on mismatch; authorized unversioned URLs remain compatible.
+Modern applicant views use versioned URLs so a stale original cannot alias a new
+version. `tests/test_document_version.py` is critical CI: reused-ID/same-name
+replacement, no-side-effect stale/missing rejection, active-transaction validation,
+owner/status precedence, current delete and stale/current original reads. Existing
+legitimate-delete tests send explicit current headers via test helper; missing and
+stale tests send their actual headers, never a globally modified client fixture.

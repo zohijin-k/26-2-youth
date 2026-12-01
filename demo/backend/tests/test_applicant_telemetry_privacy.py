@@ -7,15 +7,17 @@ from demo.backend.api import common, officer
 from demo.backend.main import app
 from demo.backend.tests.test_security_access import security
 
-PUBLIC_KEYS = {'document_id', 'slot_key', 'file_name', 'file_format', 'file_url',
+PUBLIC_KEYS = {'document_version', 'document_id', 'slot_key', 'file_name', 'file_format', 'file_url',
                'expected_doc_type', 'detected_doc_type', 'declared_issue_date',
                'status', 'findings', 'extracted', 'page_index', 'uploaded_at'}
 
 @pytest.mark.parametrize('state', ['PASS', 'FAIL', 'NEEDS_REVIEW', None])
 @pytest.mark.parametrize('program', ['job_package', 'double_savings', 'generic'])
-def test_owner_views_exclude_telemetry_keep_evidence_and_reject_other_owner(security, state, program):
+def test_owner_views_exclude_telemetry_keep_evidence_and_reject_other_owner(security, monkeypatch, state, program):
     if program == 'generic':
-        from demo.backend.tests.test_generic_programs import publish
+        from demo.backend.tests.test_generic_programs import publish, TODAY
+        # This projection test uses the helper's fixed synthetic application window.
+        monkeypatch.setattr(models, 'posting_today', lambda: TODAY)
         from demo.backend.tests.security_support import authenticate_officer
         authenticate_officer(security)
         posting = publish(security, ['resident_abstract'])
@@ -53,6 +55,8 @@ def test_owner_views_exclude_telemetry_keep_evidence_and_reject_other_owner(secu
             assert rows
             for shown in rows:
                 assert set(shown) == PUBLIC_KEYS
+                assert len(shown['document_version']) == 64
+                assert shown['file_url'].endswith('?version=' + shown['document_version'])
                 assert 'SYNTHETIC_INTERNAL' not in str(shown)
                 assert 'SYNTHETIC_PRIVATE_DETAIL' not in str(shown)
             outsider = TestClient(app)
@@ -76,7 +80,9 @@ def test_upload_response_excludes_telemetry_without_changing_stored_diagnostics(
     from demo.backend.rules.doc_types import DocType
     from demo.backend.tests.run_p6_scenarios import _stored_ocr
     if program == 'generic':
-        from demo.backend.tests.test_generic_programs import publish
+        from demo.backend.tests.test_generic_programs import publish, TODAY
+        # This projection test uses the helper's fixed synthetic application window.
+        monkeypatch.setattr(models, 'posting_today', lambda: TODAY)
         from demo.backend.tests.security_support import authenticate_officer
         authenticate_officer(security)
         posting = publish(security, ['resident_abstract'])

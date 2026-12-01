@@ -775,6 +775,8 @@ def _document_view(d: Document, labels: dict[str, str]) -> dict[str, Any]:
     ocr = without_storage_paths(ocr)
     stored_findings = without_storage_paths(mask_data(d.findings_json or []))
     file_name = d.file_path.replace("\\", "/").rsplit("/", 1)[-1]
+    from ..document_version import document_version
+    version = document_version(d)
     return {
         "document_id": d.id,
         "slot_key": d.slot_key,
@@ -786,7 +788,8 @@ def _document_view(d: Document, labels: dict[str, str]) -> dict[str, Any]:
         "findings": stored_findings,
         # 담당자 화면용 분류·제목·설명(review_reasons, 응답 시점). findings는 저장값 그대로 둔다.
         "finding_views": annotate_findings(stored_findings, ocr.get("fields") or {}),
-        "file_url": f"/api/files/{d.id}",
+        "file_url": f"/api/files/{d.id}?version={version}",
+        "document_version": version,
         "file_name": file_name,
         "file_format": (d.file_format or "").lower(),
         "page_index": d.page_index,

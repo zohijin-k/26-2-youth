@@ -27,7 +27,7 @@ import DocumentViewer from './DocumentViewer.tsx'
 import { dotClass } from './format.ts'
 import { useReviewDraft } from './useReviewDraft.ts'
 import ReviewSaveStatus from './ReviewSaveStatus.tsx'
-import { ocrFieldCaution, sourceReviewStatus } from './ocr-field-caution.ts'
+import { ocrFieldCaution, sourceReviewStatus, storedReviewStatus } from './ocr-field-caution.ts'
 import './ocr-field-caution.css'
 import { reviewSaveError } from './review-save.ts'
 import { fieldDisplay, primaryReason, reasonDisplay, stageLabel, type ReasonLike } from './reason-labels.ts'
@@ -203,7 +203,7 @@ function ReviewDetailContent({
           {detail.region} {detail.town}
         </span>
         <span className="review__when">접수 {detail.submitted_at ?? '-'}</span>
-                {detail.ai.final_status && <StatusBadge status={detail.ai.final_status} />}
+                {detail.ai.final_status && <StatusBadge status={storedReviewStatus(detail.ai.final_status, !!detail.ai.evidence_review_required)!} />}
         <span className="review__spacer" />
         <span className="review__role">{detail.role.name} 화면</span>
       </header>
@@ -259,12 +259,12 @@ function ReviewDetailContent({
         <section className="review__right">
           <Panel title="최종 판정">
             <div className="verdict">
-              {detail.ai.final_status && <StatusBadge status={detail.ai.final_status} />}
-              <span className="verdict__action">{detail.ai.recommended_action}</span>
+              {detail.ai.final_status && <StatusBadge status={storedReviewStatus(detail.ai.final_status, !!detail.ai.evidence_review_required)!} />}
+              <span className="verdict__action">{detail.ai.evidence_review_required ? '과거 저장 판정의 일부 근거가 미확인입니다. 현재 판정의 확정 근거로 사용하지 말고 원본을 대조해 주세요.' : detail.ai.recommended_action}</span>
             </div>
             <ul className="verdict__stages">
-              <li>1단계 서류 적합성: {stageLabel(detail.ai.stage1_status)}</li>
-              <li>2단계 통합 자격심사: {stageLabel(detail.ai.stage2_status)}</li>
+              <li>1단계 서류 적합성: {stageLabel(storedReviewStatus(detail.ai.stage1_status, !!detail.ai.evidence_review_required))}</li>
+              <li>2단계 통합 자격심사: {stageLabel(storedReviewStatus(detail.ai.stage2_status, !!detail.ai.evidence_review_required))}</li>
             </ul>
             {primary && (
               <div className="reasons__primary" role="note">

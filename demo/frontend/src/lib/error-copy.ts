@@ -1,3 +1,4 @@
+import { DOCUMENT_REFRESH_COPY } from './document-version.ts'
 /**
  * 오류를 민원인이 읽을 문장으로 바꾼다.
  * 주소·요청 방식·브라우저 내부 문구가 화면에 나가지 않게 하는 마지막 관문이다.
@@ -20,6 +21,7 @@ export function isCitizenSafe(text: unknown): text is string {
 
 /** 응답 상태만으로 정해지는 문장. 정해진 문장이 없는 상태는 null. (0은 통신 실패) */
 export function messageForStatus(status: number): string | null {
+  if (status === 412 || status === 428) return DOCUMENT_REFRESH_COPY
   if (status === 0) return NETWORK_ERROR_COPY
   if (status >= 500) return SERVER_ERROR_COPY
   if (status === 403 || status === 404) return NOT_FOUND_COPY

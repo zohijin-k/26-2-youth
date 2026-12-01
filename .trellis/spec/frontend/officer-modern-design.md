@@ -180,3 +180,17 @@ Regression: `handoff/verification/review_workflow.e2e.mjs` at the monorepo root 
 retained memo, and bounded page width at 360/768/1440 px. Use only isolated submitted synthetic actors.
 Initial GET errors use `reviewLoadError` rather than write-failure copy. Existing CAS, explicit retry and memory-only draft guards are unchanged;
 `tests/officer-review-save.test.ts` covers initial 404/network/retry.
+
+## Empty authoring sections and publication readiness (2026-12-01)
+
+The preview must count an empty upload-document list or empty eligibility-criterion
+list as a remaining task, with a menu action that points to the relevant section.
+Neither section shows a completion check while empty, and publication stays
+disabled. This mirrors the existing backend minimum of one item in each list;
+it does not add eligibility policy. Unsaved individually reviewed edits still
+use save, fresh blockers, then publish. Never gate editing on stale server
+blockers: derive these two missing-item tasks from the current draft.
+
+## Unverified historical OCR presentation
+
+Uploaded documents with missing, malformed, nonfinite or below-threshold OCR confidence are unverified, even when an older stored verdict says PASS. Show source caution and qualify only PASS for current display; keep independent FAIL unchanged. Consume the API evidence_review_required flag in overall/stage badges and replace the stored recommendation in the current-conclusion slot with original-review guidance. Never rewrite stored decisions or reuse uncertain readings as established facts. Generated authored forms are not OCR: the generic API reserves slot_key written with negative document_id, which must remain exempt from OCR-confidence warnings. Ordinary uploaded rows are positive IDs.

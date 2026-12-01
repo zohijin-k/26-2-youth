@@ -48,3 +48,8 @@
 @media print { .document-dialog--printable { position: fixed; inset: 0; max-width: none; height: auto; max-height: none; box-shadow: none; } .document-dialog--printable .dialog__head, .document-dialog--printable .dialog__foot { display: none; } .document-dialog--printable .dialog__body { padding: 0; overflow: visible; } }
 
 .pdf-form__email-hint { font-size: var(--fs-13); }
+
+/* Keep the date unit beside its inputs on narrow upload cards. PDF overlays are separate. */
+@media (max-width: 480px) {
+  .dupload .form-date { gap: var(--sp-1); }
+}
