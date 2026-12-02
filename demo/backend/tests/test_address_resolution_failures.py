@@ -60,7 +60,15 @@ def test_actual_synthetic_image_upload_fails_with_certain_codes(client,tmp_path,
     Image.new("RGB",pages[0][0].pixel_size,"white").save(path)
     data,stored=upload(client,new_app(client),path,"resident_abstract",filename="FAKE.png")
     assert data["status"] == "FAIL"
-    assert expected in {f["code"] for f in data["findings"] if f["severity"]=="FAIL"}
+    if kind == "tiny":
+        # A separate certain page violation blocks; applicant projection keeps
+        # FAIL findings only, while the private resolution review remains stored.
+        from demo.backend import models
+        with models.get_session() as session:
+            row = session.get(models.Document, data["document_id"])
+            assert next(f["severity"] for f in row.findings_json if f["code"] == expected) == "NEEDS_REVIEW"
+    else:
+        assert expected in {f["code"] for f in data["findings"] if f["severity"] == "FAIL"}
     if kind=="tiny":
         assert data["detected_doc_type"] is None
         assert "PAGES_INCOMPLETE" in {f["code"] for f in data["findings"]}

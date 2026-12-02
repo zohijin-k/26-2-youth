@@ -68,7 +68,7 @@ def test_phase2_low_resolution_auto_cannot_create_submittable_pass(client, monke
         assert not session.exec(select(models.Review)).all()
 
 
-def test_same_phase2_pdf_explicit_slot_keeps_real_quality_fail(client, monkeypatch):
+def test_same_phase2_pdf_explicit_slot_reviews_quality_without_blocking_submission(client, monkeypatch):
     posting = publish(client, ['photo_1_photo'])
     row, _, layout = start(client, posting)
     fill(client, row, layout)
@@ -77,15 +77,15 @@ def test_same_phase2_pdf_explicit_slot_keeps_real_quality_fail(client, monkeypat
     response = client.post(base + '/documents', data={'slot_key': 'photo_1_photo'},
                            files={'file': ('FAKE-low-resolution.pdf', low_resolution_text_layer_pdf(), 'application/pdf')})
     assert response.status_code == 200, response.text
-    assert response.json()['status'] == 'FAIL'
+    assert response.json()['status'] == 'NEEDS_REVIEW'
     assert any(f['code'] == 'LOW_IMAGE_QUALITY' for f in response.json()['findings'])
-    assert not client.get(base + '/final-check').json()['can_submit']
-    assert client.post(base + '/submit').status_code == 400
+    assert client.get(base + '/final-check').json()['can_submit']
+    assert client.post(base + '/submit').status_code == 200
     with models.get_session() as session:
         row = session.exec(select(models.Document)).one()
         assert row.ocr_json['image_quality'] == .5
-        assert row.stage1_status == 'FAIL'
-        assert not session.exec(select(models.Review)).all()
+        assert row.stage1_status == 'NEEDS_REVIEW'
+        assert all(item.final_status != 'FAIL' for item in session.exec(select(models.Review)).all())
 
 
 @pytest.fixture(params=['double_savings', 'job_package', 'generic'])

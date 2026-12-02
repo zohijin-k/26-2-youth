@@ -124,7 +124,8 @@ def run_stage1(applicant: Applicant, documents: list[Document], required_documen
         doc_findings = check_single_document(doc, spec)
         for f in doc_findings:
             findings.append(f)
-            if f.code in (ReasonCode.LOW_OCR_CONFIDENCE, ReasonCode.DECLARED_DATE_UNCERTAIN):
+            if f.code in (ReasonCode.LOW_OCR_CONFIDENCE, ReasonCode.DECLARED_DATE_UNCERTAIN,
+                          ReasonCode.LOW_IMAGE_QUALITY):
                 needs_review = True
             else:
                 hard_fail = True

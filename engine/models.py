@@ -24,7 +24,7 @@ class ReasonCode(str, Enum):
     MISSING_REQUIRED_DOC = "MISSING_REQUIRED_DOC"
     WRONG_DOCUMENT_TYPE = "WRONG_DOCUMENT_TYPE"          # 등본 요구했는데 초본 제출 등
     MISSING_SIGNATURE = "MISSING_SIGNATURE"
-    LOW_IMAGE_QUALITY = "LOW_IMAGE_QUALITY"              # 화질 문제로 판독 불가
+    LOW_IMAGE_QUALITY = "LOW_IMAGE_QUALITY"              # 원본 해상도 proxy 확인 필요; 확정 위반 아님
     LOW_OCR_CONFIDENCE = "LOW_OCR_CONFIDENCE"            # OCR 신뢰도 낮음 -> 검토 필요
     DOCUMENT_ISSUED_TOO_EARLY = "DOCUMENT_ISSUED_TOO_EARLY"  # 발급일이 인정 기준일(컷오프) 이전
     DOCUMENT_ISSUED_AFTER_APPLICATION = "DOCUMENT_ISSUED_AFTER_APPLICATION"
@@ -58,7 +58,7 @@ class Document:
     doc_type: str
     file_format: str                       # "pdf" | "jpg" | "png" ...
     ocr_confidence: float                  # 0.0 ~ 1.0, OCR 판독 엔진이 반환하는 필드 단위 평균 신뢰도
-    image_quality_score: float             # 0.0 ~ 1.0, 화질/선명도 점수 (블러/저해상도 감지용)
+    image_quality_score: float             # 0.0 ~ 1.0 원본 해상도 proxy; 판독불가/필수정보 누락의 증명은 아님
     has_signature: Optional[bool]          # 서명란 감지 결과. 서명 불필요 서류는 None
     issue_date: Optional[date]             # 서류 발급일 (OCR 추출, 판단의 기준값)
     declared_issue_date: Optional[date] = None  # 사용자가 업로드 시 직접 입력한 발급일

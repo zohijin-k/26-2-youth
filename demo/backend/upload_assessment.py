@@ -122,19 +122,18 @@ def assess_upload(
     # PAYMENT_RECEIPT 칸은 위(is_receipt)에서 이미 수동 검토로 끝난다. 아래 '_receipt' 분기는 칸 이름만 _receipt인 다른 종류
     # 칸에만 닿는다(test_receipt_manual_review.test_nonreceipt_with_receipt_suffix_still_uses_existing_reader).
     if req.slot_key.endswith("_receipt") and ocr.tier == "none" and not ocr.is_encrypted:
-        # Recognition absence stays review; separately measured quality defects
-        # and accompanying certain file findings must survive this fallback.
-        quality_failed = any(f.severity == "FAIL" and f.code in {
+        # Recognition absence stays review. Keep independently confirmed FAILs
+        # even when resolution itself is now review-only.
+        preserved = [f for f in result.findings if f.severity == "FAIL" or f.code in {
             "LOW_IMAGE_QUALITY", "IMAGE_RESOLUTION_TOO_LOW",
-        } for f in result.findings)
-        preserved = [f for f in result.findings if f.severity == "FAIL"] if quality_failed else []
+        }]
         result.findings[:] = preserved + [CheckFinding(
             code="RECEIPT_OCR_UNAVAILABLE",
             message="영수증을 자동 판독하지 못했습니다. 담당자가 원본을 확인합니다.",
             how_to_fix="영수증 원본을 확인할 수 있도록 담당자에게 제출해 주세요.",
             severity="NEEDS_REVIEW",
         )]
-        result.status = "FAIL" if preserved else "NEEDS_REVIEW"
+        result.status = "FAIL" if any(f.severity == "FAIL" for f in preserved) else "NEEDS_REVIEW"
     if req.slot_key.endswith("_receipt") and req.accepts(ocr.detected_doc_type):
         if receipt_amount_loader is not None:
             receipt_amount = receipt_amount_loader()

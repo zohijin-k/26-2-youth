@@ -35,8 +35,8 @@ THRESHOLD_NOTES: list[str] = [
     f"{engine_config.OCR_CONFIDENCE_THRESHOLD:.2f} 미만이면 반려하지 않고 '확인필요'로 "
     "담당자에게 넘깁니다. 이 컷라인은 TF 미확정 값입니다.",
     f"{ESTIMATE_LABEL} 화질 점수 "
-    f"{engine_config.IMAGE_QUALITY_THRESHOLD:.1f} 미만을 화질 불량으로 봅니다. "
-    "이 기준도 TF 미확정 값입니다.",
+    f"{engine_config.IMAGE_QUALITY_THRESHOLD:.1f} 미만이면 담당자가 원본 해상도를 확인합니다. "
+    "이 기준도 TF 미확정 값이며 단독 반려 근거로 사용하지 않습니다.",
 ]
 
 #: 데모가 자체적으로 얹는 사유 코드. 엔진 `ReasonCode`에 없는 항목이다.
@@ -92,9 +92,14 @@ QUALITY_REUPLOAD_GUIDANCE = (
 
 #: 사유 코드 → 해결 방법. 공고문 문구와 발급 절차를 그대로 옮긴 것이다.
 #: "무엇이 잘못됐는지"만 말하면 신청자는 또 전화한다. 해결 방법이 같이 있어야 한다.
+QUALITY_REVIEW_GUIDANCE = (
+    "담당자가 원본의 글자와 필수 항목을 확인합니다. 더 선명한 원본이 있으면 교체할 수 있습니다. "
+    "이대로 제출해도 담당자가 확인합니다."
+)
+
 HOW_TO_FIX: dict[str, str] = {
     CODE_DAILY_RECORDS_PARTIALLY_SELECTED: "전체 이력을 선택해 다시 발급받아 올려 주세요",
-    CODE_IMAGE_RESOLUTION_TOO_LOW: "선명한 원본(원본 PDF 또는 고해상도 스캔)으로 다시 올려 주세요",
+    CODE_IMAGE_RESOLUTION_TOO_LOW: QUALITY_REVIEW_GUIDANCE,
     CODE_MISSING_ADDRESS_DATES: "정부24에서 초본을 발급할 때 주소 변동 사항의 발생일·신고일이 표시되도록 선택해 다시 발급받아 주세요",
     "WRONG_DOCUMENT_TYPE": "요구되는 서류와 다른 종류를 올리셨습니다. 아래 발급처에서 '{label}'을(를) 다시 발급받아 올려 주세요.",
     "DOCUMENT_ISSUED_TOO_EARLY": "{cutoff} 이후 발급분만 인정됩니다. 발급처에서 새로 발급받아 다시 올려 주세요.",
@@ -102,7 +107,7 @@ HOW_TO_FIX: dict[str, str] = {
     CODE_MISSING_BILLING_MONTHS: "조회기간에 {months}이 포함되도록 다시 발급해 주세요.",
     "DECLARED_DATE_UNCERTAIN": "발급일을 서류에 찍힌 대로 입력하셨다면 그대로 두셔도 됩니다. 담당자가 원본에서 직접 확인합니다. " + RETAKE_GUIDANCE,
     "UNREADABLE_FILE": "PDF 암호를 해제한 뒤 다시 올려 주세요. 발급처에서 '암호 설정 안 함'으로 재발급받는 것이 가장 확실합니다.",
-    "LOW_IMAGE_QUALITY": QUALITY_REUPLOAD_GUIDANCE,
+    "LOW_IMAGE_QUALITY": QUALITY_REVIEW_GUIDANCE,
     "LOW_OCR_CONFIDENCE": RETAKE_GUIDANCE,
     "MISSING_SIGNATURE": "서명란에 서명한 뒤 다시 올려 주세요.",
     CODE_SCREEN_CAPTURE: "모니터 화면을 캡처한 이미지는 인정되지 않습니다. 발급처에서 내려받은 pdf 원본이나 스캔본으로 올려 주세요.",
@@ -162,6 +167,9 @@ def _has_final_consonant(value: str) -> bool:
 #: NEEDS_REVIEW로만 보내는 코드. 나머지는 확정 부적합(FAIL)이다.
 #: 화면캡처는 오탐 시 신청자가 억울해지므로 자동 반려하지 않는다.
 REVIEW_ONLY_CODES = {
+    # Resolution proxies and OCR nonrecognition cannot prove a missing fact.
+    "LOW_IMAGE_QUALITY",
+    CODE_IMAGE_RESOLUTION_TOO_LOW,
     "LOW_OCR_CONFIDENCE",
     "NHIS_HISTORY_PERIOD_UNREADABLE",
     CODE_RESIDENT_APPLICANT_UNREADABLE,
@@ -516,25 +524,6 @@ def _check_document(
     # File facts are independent of OCR confidence and survive type failure.
     if ocr.is_encrypted:
         return CheckResult("FAIL", [_finding("UNREADABLE_FILE", "파일을 열 수 없습니다.", req)])
-    from ..ocr.file_evidence import resolution_defect
-    if (size := resolution_defect(ocr)) is not None:
-        finding = _finding(CODE_IMAGE_RESOLUTION_TOO_LOW,
-                           "원본 이미지가 너무 작아 서류 종류 또는 주요 내용을 판독할 수 없습니다.", req)
-        finding.detail = f"원본 {size['width']}×{size['height']}px; 짧은 변 600px 및 긴 변 800px 미만과 미판독 조건 모두 충족."
-        findings.append(finding)
-        try:
-            data = json.loads(ocr.fields.get("독립쪽표기자료", "null"))
-            markers = data["markers"]
-            if (data["confidence"] >= .85 and len(markers) == ocr.page_count and
-                    all(isinstance(m, list) and len(m) == 2 and
-                        all(type(v) is int for v in m) and 1 <= m[0] <= m[1] for m in markers) and
-                    len({m[1] for m in markers}) == 1 and len({m[0] for m in markers}) < markers[0][1]):
-                findings.append(_finding(CODE_PAGES_INCOMPLETE,
-                    f"서류 {markers[0][1]}쪽 중 {len({m[0] for m in markers})}쪽만 올라왔습니다. 빠진 쪽까지 모두 올려 주세요.", req))
-        except (ValueError, TypeError, KeyError, IndexError):
-            pass
-        return CheckResult("FAIL", findings)
-
     # 종류 판별이 끝나지 않았거나 다른 지원 서류로 판명되면 여기서 끝낸다.
     # 그 파일과 무관한 발급일·필수 항목 경고를 뒤에 붙이지 않는다.
     if not ocr.is_encrypted:
@@ -663,8 +652,9 @@ def _check_document(
     # 2) 엔진 단건 검사 — 암호/화질/서명/발급일/입력일 대조/신뢰도.
     engine_doc = to_engine_document(req, ocr, declared_issue_date, file_format, req.date_basis)
     if (not ocr.is_encrypted and ocr.tier != "fixture" and requires_date(req, declared_issue_date)
-            and engine_doc.issue_date is None
-            and ocr.confidence >= engine_config.OCR_CONFIDENCE_THRESHOLD):
+            and engine_doc.issue_date is None):
+        # A missing policy date is a specific review task even when the whole
+        # read is uncertain. Absence cannot establish a date mismatch.
         findings.append(_finding(
             CODE_REQUIRED_FIELD_UNREADABLE,
             f"서류의 {DATE_FIELDS.get(req.date_basis, '기준 날짜')} 라벨과 날짜를 확인하지 못했습니다. 담당자가 원본을 확인합니다.",
@@ -1014,9 +1004,16 @@ def _check_document(
         if (ocr.detected_doc_type in {DocType.EXAM_CONFIRMATION, DocType.EXAM_TRANSCRIPT}
                 and (not ocr.fields.get("성명") or failed & {
                     "exam_date_ambiguous", "exam_date_invalid", "issue_date_ambiguous", "issue_date_invalid"})):
-            findings.append(_finding(CODE_REQUIRED_FIELD_UNREADABLE,
-                "응시 증빙의 신원 또는 날짜를 확실하게 확인하지 못했습니다. 담당자가 원본을 확인합니다.",
-                req, field="성명·응시일·발급일"))
+            # Describe only the uncertainty actually observed by the reader.
+            # This changes review guidance, never the extracted values or verdict.
+            uncertain_fields = (["성명"] if not ocr.fields.get("성명") else [])
+            for name, prefix in (("응시일", "exam_date"), ("발급일", "issue_date")):
+                if failed & {f"{prefix}_ambiguous", f"{prefix}_invalid"}:
+                    uncertain_fields.append(name)
+            for name in uncertain_fields:
+                findings.append(_finding(CODE_REQUIRED_FIELD_UNREADABLE,
+                    f"응시 증빙의 {name}을(를) 확실하게 확인하지 못했습니다. 담당자가 원본을 확인합니다.",
+                    req, field=name))
             # An ambiguous date is not a proven absent mandatory exam date.
             findings = [f for f in findings if not (f.code == CODE_MISSING_REQUIRED_FIELD and
                         "응시일" in f.message and failed & {"exam_date_ambiguous", "exam_date_invalid"})]
@@ -1044,6 +1041,31 @@ def _check_document(
         status = "PASS"
 
     return CheckResult(status=status, findings=findings)
+
+
+def _resolution_review_findings(req: DocRequirement, ocr: OcrResult) -> list[CheckFinding]:
+    """Preserve observed folio violations; size plus nonrecognition is review."""
+    findings: list[CheckFinding] = []
+    from ..ocr.file_evidence import resolution_defect
+    if (size := resolution_defect(ocr)) is not None:
+        finding = _finding(CODE_IMAGE_RESOLUTION_TOO_LOW,
+                           "원본 이미지가 작고 서류 종류 또는 주요 항목을 자동 판독하지 못했습니다. 담당자가 원본을 확인합니다.", req)
+        finding.detail = f"원본 {size['width']}×{size['height']}px; 짧은 변 600px 및 긴 변 800px 미만과 미판독 조건 모두 충족."
+        findings.append(finding)
+        try:
+            data = json.loads(ocr.fields.get("독립쪽표기자료", "null"))
+            markers = data["markers"]
+            if (data["confidence"] >= .85 and len(markers) == ocr.page_count and
+                    all(isinstance(m, list) and len(m) == 2 and
+                        all(type(v) is int for v in m) and 1 <= m[0] <= m[1] for m in markers) and
+                    len({m[1] for m in markers}) == 1 and len({m[0] for m in markers}) < markers[0][1]):
+                findings.append(_finding(CODE_PAGES_INCOMPLETE,
+                    f"서류 {markers[0][1]}쪽 중 {len({m[0] for m in markers})}쪽만 올라왔습니다. 빠진 쪽까지 모두 올려 주세요.", req))
+        except (ValueError, TypeError, KeyError, IndexError):
+            pass
+        return findings
+
+    return findings
 
 
 def _image_quality_basis(ocr: OcrResult) -> str:
@@ -1129,16 +1151,20 @@ def check_document(
     related_nhis_docs: list[tuple[str, dict[str, str]]] | None = None,
     suggested_slot_label: str | None = None,
 ) -> CheckResult:
-    """Keep objective file quality independent of reading/identity uncertainty."""
+    """Review resolution proxies; keep independently established violations."""
     result = _check_document(req, ocr, declared_issue_date, file_format, identity,
                              related_nhis_docs, suggested_slot_label)
     if not ocr.is_encrypted:
-        # The reader measures original source resolution independently of OCR.
-        # Apply this after all early returns and identity-related downgrades.
+        # 2026-12-02 technical safeguard: neither a resolution proxy nor failed
+        # OCR establishes an actual missing fact. Do not rewrite raw measurements.
+        # Apply after early returns so independent type/date/identity FAIL survives.
+        for finding in _resolution_review_findings(req, ocr):
+            if finding.code not in result.codes:
+                result.findings.append(finding)
         result.findings[:] = [f for f in result.findings if f.code != "LOW_IMAGE_QUALITY"]
         specific_resolution = any(f.code == CODE_IMAGE_RESOLUTION_TOO_LOW for f in result.findings)
         if ocr.image_quality < engine_config.IMAGE_QUALITY_THRESHOLD and not specific_resolution:
-            finding = _finding("LOW_IMAGE_QUALITY", "이미지가 흐리거나 작아 읽을 수 없습니다.", req)
+            finding = _finding("LOW_IMAGE_QUALITY", "원본 이미지의 해상도가 권장 기준에 못 미쳐 담당자가 원본을 확인합니다.", req)
             finding.detail = _image_quality_basis(ocr)
             result.findings.append(finding)
         result.status = ("FAIL" if any(f.severity == "FAIL" for f in result.findings) else

@@ -330,6 +330,9 @@ def test_other_document_fail_is_not_downgraded_by_manual_receipts(client, monkey
             models.Document.application_id == aid, models.Document.slot_key == "resident_abstract")).one()
         raw = deepcopy(other.ocr_json)
         raw["image_quality"] = .1
+        raw["issue_date"] = "2025-12-20"
+        raw["fields"] = {**raw.get("fields", {}), "발급일": "2025-12-20"}
+        other.findings_json = [{"code": "DOCUMENT_ISSUED_TOO_EARLY", "severity": "FAIL", "message": "합성 확정 기준일 위반"}]
         other.ocr_json = raw
         other.stage1_status = "FAIL"
         session.add(other)

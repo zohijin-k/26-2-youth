@@ -275,8 +275,15 @@ def to_engine_documents(rows: list[dict[str, Any]], requirements=None) -> list:
 
 def run_pipeline(applicant, documents, requirements=None):
     """신청서 버전에서 만든 체크리스트 기준을 엔진 1단계에 전달한다."""
+    # The engine spec has one type, while a frozen slot may accept alternatives
+    # (exam confirmation OR transcript). Select only an allowed observed type
+    # from this exact slot; preserve the document's actual type and every other
+    # requirement. Another slot cannot supply this slot's missing evidence.
+    submitted_types = {doc.slot_key: doc.doc_type for doc in documents if doc.slot_key}
     specs = ([RequiredDocumentSpec(
-        doc_type=str(req.doc_type), required=req.required,
+        doc_type=(submitted_types[req.slot_key]
+                  if submitted_types.get(req.slot_key) in {str(kind) for kind in req.doc_type_choices}
+                  else str(req.doc_type)), required=req.required,
         requires_signature=req.requires_signature, min_issue_date=req.min_issue_date,
         max_issue_date=req.max_issue_date, check_declared_date=req.check_declared_date,
         slot_key=req.slot_key if any(doc.slot_key for doc in documents) else None,
