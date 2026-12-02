@@ -1,4 +1,4 @@
-"""Only measured low source quality rejects; certainty and OCR review stay separate."""
+"""Resolution proxies require review; independently confirmed violations still reject."""
 from datetime import date
 import json
 
@@ -8,7 +8,7 @@ import pytest
 from demo.backend import upload_assessment
 from demo.backend.api.review import document_blockers
 from demo.backend.ocr.base import OcrResult
-from demo.backend.rules.doc_check import (check_document, QUALITY_REUPLOAD_GUIDANCE,
+from demo.backend.rules.doc_check import (check_document, QUALITY_REVIEW_GUIDANCE,
                                            REVIEW_ONLY_CODES, CODE_SCREEN_CAPTURE)
 from demo.backend.rules.doc_types import DocType
 from demo.backend.rules.required_docs import DocRequirement
@@ -28,7 +28,7 @@ def plain_req():
 
 @pytest.mark.parametrize("confidence", [0, .4, 1])
 @pytest.mark.parametrize("path", ["normal", "unknown", "daily-incomplete", "nhis-incomplete"])
-def test_quality_fail_survives_confidence_and_every_early_return(confidence, path):
+def test_quality_review_survives_confidence_and_every_early_return(confidence, path):
     kind = {"normal": DocType.FARM_BIZ_CERT, "unknown": None,
             "daily-incomplete": DocType.DAILY_WORK_RECORD,
             "nhis-incomplete": DocType.NHIS_ACQUISITION_LOSS}[path]
@@ -36,15 +36,15 @@ def test_quality_fail_survives_confidence_and_every_early_return(confidence, pat
     read = OcrResult(kind, confidence, image_quality=.55, fields=fields, tier="localocr")
     result = check_document(DocRequirement("work_proof", kind or DocType.FARM_BIZ_CERT, "가짜 서류"),
                             read, file_format="jpg")
-    assert result.status == "FAIL"
+    assert result.status == "NEEDS_REVIEW"
     found = [f for f in result.findings if f.code == "LOW_IMAGE_QUALITY"]
-    assert len(found) == 1 and found[0].severity == "FAIL"
-    assert found[0].how_to_fix == QUALITY_REUPLOAD_GUIDANCE
-    assert "이대로 제출해도" not in found[0].how_to_fix
+    assert len(found) == 1 and found[0].severity == "NEEDS_REVIEW"
+    assert found[0].how_to_fix == QUALITY_REVIEW_GUIDANCE
+    assert "이대로 제출해도" in found[0].how_to_fix
 
 
-def test_only_quality_leaves_review_only_vocabulary():
-    assert "LOW_IMAGE_QUALITY" not in REVIEW_ONLY_CODES
+def test_quality_is_review_only_without_changing_other_codes():
+    assert {"LOW_IMAGE_QUALITY", "IMAGE_RESOLUTION_TOO_LOW"} <= REVIEW_ONLY_CODES
     for code in ("LOW_OCR_CONFIDENCE", CODE_SCREEN_CAPTURE, "IDENTITY_UNCERTAIN",
                  "REQUIRED_FIELD_UNREADABLE", "PAGES_UNREADABLE"):
         assert code in REVIEW_ONLY_CODES
@@ -62,8 +62,8 @@ def test_nhis_identity_review_cannot_downgrade_measured_quality():
     result = check_document(DocRequirement("nhis_acquisition_loss", DocType.NHIS_ACQUISITION_LOSS, "가짜 서류"),
                             read, identity=Identity("다른가짜명", date(1991,1,1)))
     assert "IDENTITY_UNCERTAIN" in result.codes
-    assert next(f.severity for f in result.findings if f.code == "LOW_IMAGE_QUALITY") == "FAIL"
-    assert result.status == "FAIL"
+    assert next(f.severity for f in result.findings if f.code == "LOW_IMAGE_QUALITY") == "NEEDS_REVIEW"
+    assert result.status == "NEEDS_REVIEW"
 
 
 def test_specific_date_page_and_quality_failures_all_reach_one_blocker(tmp_path):
@@ -71,7 +71,8 @@ def test_specific_date_page_and_quality_failures_all_reach_one_blocker(tmp_path)
     read.confidence = .95  # Independent readable folios, despite measured poor resolution.
     read.fields["쪽표기자료"] = json.dumps({"markers": [[1,2]], "confidence": .99})
     result = check_document(req(), read, file_format="jpg")
-    required = {"MISSING_ADDRESS_DATES", "PAGES_INCOMPLETE", "LOW_IMAGE_QUALITY"}
+    required = {"MISSING_ADDRESS_DATES", "PAGES_INCOMPLETE"}
+    assert next(f.severity for f in result.findings if f.code == "LOW_IMAGE_QUALITY") == "NEEDS_REVIEW"
     failures = [f for f in result.findings if f.severity == "FAIL"]
     assert required <= {f.code for f in failures}
     row = tool._row(req(), tmp_path / "FAKE.jpg", read, result)
@@ -126,7 +127,8 @@ def test_actual_synthetic_image_upload_and_final_check_show_both_failures(client
     response, stored = upload(client, aid, path, "resident_abstract", filename="FAKE.png")
     failures = [f for f in response["findings"] if f["severity"] == "FAIL"]
     assert response["status"] == "FAIL"
-    assert {"LOW_IMAGE_QUALITY", "MISSING_ADDRESS_DATES"} <= {f["code"] for f in failures}
+    assert "MISSING_ADDRESS_DATES" in {f["code"] for f in failures}
+    assert "LOW_IMAGE_QUALITY" not in {f["code"] for f in failures}
     final = client.get(f"/api/applications/{aid}/final-check").json()
     blocker = next(b for b in final["blockers"] if b["kind"] == "document" and b["target"] == "resident_abstract")
     assert not final["can_submit"]

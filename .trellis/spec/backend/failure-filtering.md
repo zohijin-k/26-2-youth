@@ -103,13 +103,31 @@ Keep the source-shaped fixtures fully fictitious. Cover short/full-year PDFs thr
 - Certain M<N yields upload `DAILY_RECORDS_PARTIALLY_SELECTED` FAIL and the full-history reissue guidance. Work remains UNDETERMINED (`WORK_DAILY_SELECTION_INCOMPLETE`), because missing months may be unselected rows. This is independent of unrelated unreadable monetary cells when the printed selection defect remains certain and copies agree.
 - Present but unreadable/conflicting selection notes require NEEDS_REVIEW (`daily_selection_readable`), never document PASS or a partial-selection FAIL; work remains UNDETERMINED (`WORK_DAILY_SELECTION_UNCONFIRMED`). Damaged punctuation/labels must not silently become legacy ABSENT. No-note legacy supported forms retain compatibility.
 
-## 11. Objective source quality and rejection messages
+## 11. Original-resolution measurements and review guidance
 
 - Fresh nonfixture, nonencrypted `read_document` results normalize quality from original source geometry, independent of adapter confidence/success. Raw PNG/JPEG short-side bands1400/1000/700px yield .9/.75/.55/.35. Dominant embedded-PDF original pixel-width-axis DPI bands200/150 yield .9/.7/.5. Use the image transform axis length for rotated placements, never the rotated enclosing-box width or rendered/upscaled pixels.
 - 11-28 page-box rule (common `file_evidence._page_bitmap_score`): the DPI is measured against the page box only for real sheet sizes (short side <= 842pt x 1.02 and long side <= 1224pt x 1.02: A4, Letter, Legal, A3, tabloid). A larger page box is a number written by the tool that made the PDF, not paper (image-to-PDF converters write the pixel count as a 72 dpi page: a 2066x2923 px scan became "72 dpi"). For such pages the score is `max(page-box band, min(A4-fitted DPI band, raw-image short-side band of the same bitmap))`: it never drops below the former value, rises at most to what the same bitmap earns on an A4 page, and never above what the bitmap earns as an image file (narrow strips stay low). A bitmap below 150 dpi on A4 stays below the threshold on any page box. There is a deliberate step at the sheet boundary (the real-sheet side is the stricter one). Small page boxes are unchanged. The measurement is still independent of reading: a resource limit (`RESOURCE_LIMIT`) or a reader failure alone never lowers the score. Tests: `test_image_quality_page_box.py`.
-- 11-28 officer evidence: the youth `LOW_IMAGE_QUALITY` finding carries an officer-only `detail` (`doc_check._image_quality_basis`): the stored resolution score, the rule (PDF 150 dpi against the page, image files 1,000 px short side), the smallest original bitmap as a reference, and, when `fallback_reason` shows a workload limit, that the document was not read. The applicant message and severity are unchanged.
+- 11-28 officer evidence: the youth `LOW_IMAGE_QUALITY` finding carries an officer-only `detail` (`doc_check._image_quality_basis`): the stored resolution score, the rule (PDF 150 dpi against the page, image files 1,000 px short side), the smallest original bitmap as a reference, and, when `fallback_reason` shows a workload limit, that the document was not read. The raw measurement and officer evidence are preserved; see the December 2 review-grade safeguard below.
 - Scalable TEXT_LAYER pages have no raster-DPI defect, including direct adapter paths with arbitrary synthetic DPI. Unmeasured/render-only sources and recognition absence use neutral1.0; this is not evidence of perfect human readability. The proxy measures resolution, not blur/brightness/framing/legibility. Missing/None historical NHIS quality is neutral; explicit stored scores remain and have no added provenance guarantee.
 - Preserve established certified main-form scope: only validated additional-page numbers that are integers, unique and within the document may exclude dissimilar attachments; never exclude all pages. Mixed text/scan uploads without that established partition retain the scan measurement.
-- At the unchanged quality threshold .6, LOW_IMAGE_QUALITY is upload FAIL with the requested PDF/bright/straight/clear reupload guidance. LOW_OCR_CONFIDENCE and every other review-only code stay review. Apply the independent quality projection after early returns and identity/history downgrades; low OCR confidence cannot erase it.
-- Existing IMAGE_RESOLUTION_TOO_LOW remains the more specific primary failure for its narrow pixel-plus-unreadability proof; suppress duplicate generic quality. Preserve accompanying certain page/date findings. Receipt recognition-absence fallback must retain measured quality/specific-resolution and accompanying certain failures while ordinary OCR absence remains review.
+- At the unchanged quality threshold .6, LOW_IMAGE_QUALITY requires original review with no mandatory reupload. Apply this review after early returns; it never erases independent confirmed violations. LOW_OCR_CONFIDENCE remains review-only.
+- IMAGE_RESOLUTION_TOO_LOW remains the more specific review task for small original geometry plus OCR nonrecognition; suppress duplicate generic quality. Neither observation proves actual missing content. Preserve accompanying certain page/date findings. Nonreceipt slots with a receipt suffix must retain all independent FAILs and quality reviews when falling back to OCR-unavailable review.
 - Document blockers join all distinct FAIL messages in stable order, excluding review-only findings. Submit400 detail includes document and eligibility blocker messages. Retain historical message-only FAIL entries; do not expose a review-first finding as the rejection reason. No readiness/eligibility threshold changes accompany message projection.
+
+
+## December 2 youth uncertainty safeguard
+
+The user explicitly approved a conservative technical safeguard: keep all raw
+resolution scores, pixel/DPI bands and the 0.6 threshold unchanged, but classify
+LOW_IMAGE_QUALITY and IMAGE_RESOLUTION_TOO_LOW as NEEDS_REVIEW. Low resolution
+combined with OCR nonrecognition still does not prove that information is absent.
+The prior unconditional quality FAIL contract above is superseded for youth only.
+This is not an institution-approved minimum-resolution policy.
+
+Apply the same grade at upload and final engine stage one. Resolution review must
+not hide independently observed type, identity, date, page or file violations.
+No existing stored row is migrated or rewritten. Savings policy remains unchanged.
+If an institution provides an explicit minimum-resolution submission requirement,
+review it as a separately evidenced and versioned policy. Regression tests must
+cover readable low-resolution originals, unreadable tiny sources, independent
+violations, normal PASS, actual HTTP submit and applicant/officer projection.

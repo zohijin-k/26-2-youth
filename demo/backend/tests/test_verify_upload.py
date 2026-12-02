@@ -86,7 +86,7 @@ def authored_recognition(monkeypatch, pages):
     ("3b", "work_proof", "직장가입자", "PASS", "WORK_ALL_ACQUISITIONS_AFTER_START", None, 2),
     ("4", "resident_abstract", None, "FAIL", "DOCUMENT_ISSUED_TOO_EARLY", "FAIL", 0),
     ("5", "resident_abstract", None, "FAIL", "MISSING_ADDRESS_DATES", "FAIL", 0),
-    ("6", "resident_abstract", None, "FAIL", "IMAGE_RESOLUTION_TOO_LOW", "FAIL", 0),
+    ("6", "resident_abstract", None, "FAIL", "PAGES_INCOMPLETE", "FAIL", 0),
     ("7", "nhis_payment", None, "FAIL", "MISSING_BILLING_MONTHS", "FAIL", 0),
 ])
 def test_failure_case_cli(case, slot, category, status, code, grade, attachments,
@@ -401,8 +401,7 @@ def test_work_history_in_nhis_slot_uses_actual_work_blocker(tmp_path, monkeypatc
 def test_image_portal_title_interleaving_retains_existing_uncertainty(tmp_path, monkeypatch, capfd, no_db):
     # 11-27 공통 OCR 동기화: the common classifier's 11-18 O2 fallback (both 4대사회보험 and
     # 가입자가입내역확인서 present) now recognizes this interleaved title as INSURANCE_4, as in
-    # savings-officer. The decision stays youth's own: the low-resolution original is still FAIL
-    # (youth image-quality policy, unchanged) and the document is never passed.
+    # savings-officer. The decision stays youth's own: the user-approved low-resolution safeguard requires review, and the document is never passed.
     pages = cases.mixed_portal()
     path = authored_image_pdf(tmp_path / "FAKE-image-portal.pdf", pages)
     authored_recognition(monkeypatch, pages)
@@ -410,10 +409,10 @@ def test_image_portal_title_interleaving_retains_existing_uncertainty(tmp_path, 
                       "--self-identity", str(path)]) == 0
     output = capfd.readouterr().out
     assert "detected_type: 4대보험가입내역확인서\n" in output
-    assert "document_status: FAIL\n" in output
+    assert "document_status: NEEDS_REVIEW\n" in output
     assert "reason: UNKNOWN_DOCUMENT_TYPE" not in output
-    assert "reason: LOW_IMAGE_QUALITY FAIL\n" in output
-    assert "blockers: O\n" in output
+    assert "reason: LOW_IMAGE_QUALITY NEEDS_REVIEW\n" in output
+    assert "blockers: X\n" in output
     assert_safe(output)
 
 

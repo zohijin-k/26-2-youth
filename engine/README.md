@@ -132,7 +132,7 @@ python demo_run.py (루트에서 실행)를 돌리면 8개 시나리오(완전�
 config.py에서 반드시 확인해야 할 값
 OCR_CONFIDENCE_THRESHOLD   # 이 값 미만이면 NEEDS_REVIEW (현재 0.85, 가정값)
 
-IMAGE_QUALITY_THRESHOLD    # 화질 불량 판정 기준 (현재 0.6, 가정값)
+IMAGE_QUALITY_THRESHOLD    # 원본 해상도 검토 기준 (현재 0.6, 가정값; 단독 FAIL 근거 아님)
 
 DOCUMENT_ISSUE_CUTOFF      # 서류 발급일 인정 기준일 (사업별, 현재 2026-08-01, 가정값)
 

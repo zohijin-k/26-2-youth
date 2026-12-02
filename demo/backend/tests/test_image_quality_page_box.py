@@ -11,7 +11,7 @@ A4 쪽에서는 250dpi인데 72~125dpi로 계산됐다. youth는 화질 미달�
 - 실제로 화소가 모자란 그림(A4에서도 150dpi 미만)은 쪽 상자와 무관하게 그대로 미달이다(완화 없음).
 - 판독 실패·작업량 한도만으로는 화질 사유가 생기지 않는다(측정값이 없으면 중립).
 
-사업별 정책은 그대로다: youth는 미달이면 FAIL, 두배적금은 담당자 확인.
+12-02 youth는 해상도 proxy만으로 FAIL하지 않는다. 원시 점수·임계값은 그대로다.
 """
 import io
 from datetime import date
@@ -32,7 +32,7 @@ from engine_v2.pipeline import limits
 
 A4, A3, A2, A1 = (595, 842), (842, 1191), (1191, 1684), (1684, 2384)
 #: youth 저장소(범용 사업 API가 있는 쪽): 화질 미달은 FAIL. 두배적금 저장소: 담당자 확인(11-18 S5).
-QUALITY_IS_FAIL = (Path(doc_check.__file__).resolve().parents[1] / "api" / "generic_officer.py").is_file()
+QUALITY_IS_FAIL = False  # 12-02: resolution proxy is review-only in youth.
 LOW = "LOW_IMAGE_QUALITY"
 
 
@@ -172,7 +172,7 @@ def test_unread_document_with_a_good_bitmap_is_not_failed_for_quality(tmp_path, 
 @pytest.mark.parametrize("program", [DOUBLE_SAVINGS, JOB_PACKAGE])
 @pytest.mark.parametrize("box", [A4, A1])
 def test_unread_document_with_a_measured_low_bitmap_keeps_the_program_policy(tmp_path, over_page_limit, program, box):
-    """읽지 않았어도 그림이 실제로 기준 미달(827px)이면 사업 정책 그대로: youth FAIL, 두배적금 담당자 확인."""
+    """읽지 않았어도 그림이 실제로 기준 미달(827px)이면 사업 정책 그대로: 두 사업 모두 담당자 확인(해상도 proxy만으로 반려하지 않음)."""
     ocr, check = _verdict(_scan_pdf(tmp_path / "FAKE.pdf", 827, box, pages=3), program)
     assert limits.not_read_by_limit(ocr.fallback_reason) and ocr.image_quality == .5
     finding = _quality_finding(check)
